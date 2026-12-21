@@ -1,5 +1,4 @@
-__pycache__/
-build/
-lambda.zip
 docs/config.json
+supabase/.temp/
 .env
+node_modules/

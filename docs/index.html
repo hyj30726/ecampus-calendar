@@ -13,6 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 
@@ -384,7 +385,7 @@ const ls = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} },
   del(k){ try{ localStorage.removeItem(k) }catch(e){} }
 };
-let CFG = null, AUTH = ls.get("auth", null), ME = null;
+let CFG = null, SB = null, SESSION = null, ME = null;
 let ui = {tab:"home", progCat:"전체", onlyOk:false, hideClosed:true, todoF:"진행 중", study:"grade"};
 let view = new Date(); view.setDate(1);
 let selected = ymd(new Date());
@@ -412,42 +413,30 @@ const profile = () => doc().profile;
 const marks = () => (doc().marks ||= {saved:{}, applied:{}});
 function show(id){ ["auth","onboard","survey","app"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)) }
 
-/* ═════════ Cognito (SDK 없이 직접 호출) ═════════ */
-async function cog(action, payload){
-  const url = CFG.cognitoEndpoint || `https://cognito-idp.${CFG.region}.amazonaws.com/`;
-  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/x-amz-json-1.1","X-Amz-Target":"AWSCognitoIdentityProviderService."+action}, body:JSON.stringify(payload)});
-  const j = await r.json().catch(()=>({}));
-  if(!r.ok){
-    const t = (j.__type||"").split("#").pop();
-    const M = {UsernameExistsException:"이미 가입된 이메일이에요.", NotAuthorizedException:"이메일 또는 비밀번호가 맞지 않아요.",
-      UserNotFoundException:"이메일 또는 비밀번호가 맞지 않아요.", CodeMismatchException:"인증 코드가 맞지 않아요.",
-      ExpiredCodeException:"인증 코드가 만료됐어요. 다시 받아 주세요.", InvalidPasswordException:"비밀번호는 8자 이상, 영문 소문자와 숫자를 포함해야 해요.",
-      LimitExceededException:"시도가 너무 많아요. 잠시 후 다시 해 주세요.", TooManyRequestsException:"시도가 너무 많아요. 잠시 후 다시 해 주세요.",
-      InvalidParameterException:"입력값을 확인해 주세요."};
-    const e = new Error(M[t] || j.message || "요청을 처리하지 못했어요."); e.code = t; throw e;
+/* ═════════ Supabase 연결 ═════════ */
+const KO_ERR = [
+  [/Invalid login credentials/i, "이메일 또는 비밀번호가 맞지 않아요."],
+  [/already registered|already been registered/i, "이미 가입된 이메일이에요."],
+  [/Email not confirmed/i, "이메일 인증이 아직 안 됐어요. 메일함의 인증 링크를 눌러 주세요."],
+  [/rate limit/i, "요청이 너무 많아요. 잠시 후 다시 시도해 주세요."],
+  [/not authorized/i, "지금은 이 주소로 메일을 보낼 수 없어요. 관리자에게 문의해 주세요."],
+  [/Password should|weak password/i, "비밀번호가 너무 단순해요. 8자 이상, 영문과 숫자를 섞어 주세요."],
+  [/invalid.*email|Unable to validate email/i, "이메일 형식을 확인해 주세요."],
+];
+const ko = e => { const m = String(e?.message||e||""); for(const [re,t] of KO_ERR) if(re.test(m)) return t; return m || "요청을 처리하지 못했어요." };
+const uid = () => SESSION?.user?.id;
+const appUrl = () => location.origin + location.pathname;
+async function fn(action, body={}){
+  const { data, error } = await SB.functions.invoke("api", { body: {action, ...body}, headers: {"x-region":"ap-northeast-2"} });
+  if(error){
+    let msg = "서버와 연결하지 못했어요.";
+    try{ msg = (await error.context.json()).error || msg }catch(_){}
+    throw new Error(msg);
   }
-  return j;
+  return data;
 }
-function saveAuth(res, email){
-  const a = res.AuthenticationResult;
-  AUTH = {id:a.IdToken, access:a.AccessToken, refresh:a.RefreshToken || AUTH?.refresh, exp:Date.now()+ (a.ExpiresIn-60)*1000, email: email || AUTH?.email};
-  ls.set("auth", AUTH);
-}
-async function refreshAuth(){
-  if(!AUTH?.refresh) throw new Error("login");
-  const r = await cog("InitiateAuth", {AuthFlow:"REFRESH_TOKEN_AUTH", ClientId:CFG.clientId, AuthParameters:{REFRESH_TOKEN:AUTH.refresh}});
-  saveAuth(r);
-}
-async function api(method, path, body){
-  if(!AUTH) throw new Error("login");
-  if(Date.now() > AUTH.exp) await refreshAuth().catch(()=>{ logout(); throw new Error("login") });
-  let r = await fetch("/api"+path, {method, headers:{"Authorization":"Bearer "+AUTH.id, ...(body?{"Content-Type":"application/json"}:{})}, body: body?JSON.stringify(body):undefined});
-  if(r.status===401){ await refreshAuth().catch(()=>{ logout(); throw new Error("login") }); r = await fetch("/api"+path, {method, headers:{"Authorization":"Bearer "+AUTH.id, ...(body?{"Content-Type":"application/json"}:{})}, body: body?JSON.stringify(body):undefined}) }
-  const j = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error || "서버와 연결하지 못했어요.");
-  return j;
-}
-function logout(){ ls.del("auth"); AUTH = null; ME = null; authScreen("login") }
+const must = r => { if(r.error) throw new Error(ko(r.error)); return r.data };
+async function logout(){ try{ await SB.auth.signOut() }catch(_){} SESSION = null; ME = null; authScreen("login") }
 
 /* ═════════ 로그인·회원가입 화면 ═════════ */
 let pendingEmail = "";
@@ -461,26 +450,24 @@ function authScreen(mode, msg){
     <button class="btn" id="aGo">로그인</button>
     <div class="auth-switch">처음이신가요? <button data-auth="signup">회원가입</button> · <button data-auth="forgot">비밀번호 찾기</button></div>`;
   if(mode==="signup") A.innerHTML = head("계정 만들기", "이메일과 비밀번호를 정해 주세요. 가입 후 이캠퍼스를 연결해요.") + `
-    <div class="stack"><input id="aEmail" class="field" type="email" placeholder="이메일" autocomplete="username" value="${esc(pendingEmail)}"><input id="aPw" class="field" type="password" placeholder="비밀번호 (8자 이상, 영문 소문자+숫자)" autocomplete="new-password"><input id="aPw2" class="field" type="password" placeholder="비밀번호 확인" autocomplete="new-password"></div>
+    <div class="stack"><input id="aEmail" class="field" type="email" placeholder="이메일" autocomplete="username" value="${esc(pendingEmail)}"><input id="aPw" class="field" type="password" placeholder="비밀번호 (8자 이상, 영문+숫자)" autocomplete="new-password"><input id="aPw2" class="field" type="password" placeholder="비밀번호 확인" autocomplete="new-password"></div>
     <label class="consent"><input type="checkbox" id="aAgree"><span>이캠퍼스 연결 시 <b>비밀번호는 저장하지 않고</b>, 접속 토큰만 암호화해 보관해요. 일정·설문·성적 정보는 내 계정에만 저장되고 탈퇴하면 모두 삭제돼요. 이에 동의해요.</span></label>
     <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
     <button class="btn" id="aGo">가입하기</button>
     <div class="auth-switch">이미 계정이 있나요? <button data-auth="login">로그인</button></div>`;
-  if(mode==="confirm") A.innerHTML = head("이메일 인증", `<b>${esc(pendingEmail)}</b>로 보낸 6자리 코드를 입력하세요.`) + `
-    <input id="aCode" class="field" inputmode="numeric" maxlength="6" placeholder="인증 코드" autocomplete="one-time-code" style="letter-spacing:.3em;font-size:22px;text-align:center">
-    <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
-    <button class="btn" id="aGo">인증하기</button>
-    <div class="auth-switch"><button data-auth="resend">코드 다시 받기</button> · <button data-auth="login">로그인으로</button></div>`;
-  if(mode==="forgot") A.innerHTML = head("비밀번호 찾기", "가입한 이메일로 재설정 코드를 보내 드려요.") + `
+  if(mode==="checkmail") A.innerHTML = head("메일함을 확인해 주세요", `<b>${esc(pendingEmail)}</b>로 보낸 메일의 링크를 누르면 바로 로그인돼요.`) + `
+    <p class="note">메일이 안 보이면 스팸함도 확인해 주세요. 링크는 이 휴대폰에서 열어야 해요.</p><div class="spacer"></div>
+    <button class="btn ghost" data-auth="login">로그인 화면으로</button>`;
+  if(mode==="forgot") A.innerHTML = head("비밀번호 찾기", "가입한 이메일로 재설정 링크를 보내 드려요.") + `
     <input id="aEmail" class="field" type="email" placeholder="이메일" value="${esc(pendingEmail)}">
     <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
-    <button class="btn" id="aGo">코드 보내기</button>
+    <button class="btn" id="aGo">링크 보내기</button>
     <div class="auth-switch"><button data-auth="login">로그인으로</button></div>`;
-  if(mode==="reset") A.innerHTML = head("새 비밀번호", `<b>${esc(pendingEmail)}</b>로 받은 코드와 새 비밀번호를 입력하세요.`) + `
-    <div class="stack"><input id="aCode" class="field" inputmode="numeric" placeholder="인증 코드"><input id="aPw" class="field" type="password" placeholder="새 비밀번호" autocomplete="new-password"></div>
+  if(mode==="reset") A.innerHTML = head("새 비밀번호", "새로 쓸 비밀번호를 입력하세요.") + `
+    <div class="stack"><input id="aPw" class="field" type="password" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password"></div>
     <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
     <button class="btn" id="aGo">비밀번호 바꾸기</button>`;
-  const go = $("#aGo");
+  const go = $("#aGo"); if(!go) return;
   A.querySelectorAll("input").forEach(i=>i.addEventListener("keydown", e=>{ if(e.key==="Enter") go.click() }));
   go.onclick = async ()=>{
     const v = id => ($(id)?.value||"").trim();
@@ -488,37 +475,39 @@ function authScreen(mode, msg){
     try{
       if(mode==="login"){
         pendingEmail = v("#aEmail");
-        const r = await cog("InitiateAuth", {AuthFlow:"USER_PASSWORD_AUTH", ClientId:CFG.clientId, AuthParameters:{USERNAME:pendingEmail, PASSWORD:$("#aPw").value}});
-        saveAuth(r, pendingEmail); await boot();
+        const r = await SB.auth.signInWithPassword({email:pendingEmail, password:$("#aPw").value});
+        if(r.error) throw r.error;
+        SESSION = r.data.session; await boot();
       }
       if(mode==="signup"){
         pendingEmail = v("#aEmail");
-        if($("#aPw").value !== $("#aPw2").value) throw new Error("비밀번호가 서로 달라요.");
+        const pw = $("#aPw").value;
+        if(pw.length < 8 || !/[a-z]/i.test(pw) || !/\d/.test(pw)) throw new Error("비밀번호는 8자 이상, 영문과 숫자를 섞어 주세요.");
+        if(pw !== $("#aPw2").value) throw new Error("비밀번호가 서로 달라요.");
         if(!$("#aAgree").checked) throw new Error("안내 내용에 동의해 주세요.");
-        window._pw = $("#aPw").value;
-        await cog("SignUp", {ClientId:CFG.clientId, Username:pendingEmail, Password:$("#aPw").value, UserAttributes:[{Name:"email", Value:pendingEmail}]});
-        authScreen("confirm"); return;
+        const r = await SB.auth.signUp({email:pendingEmail, password:pw, options:{emailRedirectTo: appUrl()}});
+        if(r.error) throw r.error;
+        if(r.data.session){ SESSION = r.data.session; await boot() } else authScreen("checkmail");
       }
-      if(mode==="confirm"){
-        await cog("ConfirmSignUp", {ClientId:CFG.clientId, Username:pendingEmail, ConfirmationCode:v("#aCode")});
-        if(window._pw){ const r = await cog("InitiateAuth", {AuthFlow:"USER_PASSWORD_AUTH", ClientId:CFG.clientId, AuthParameters:{USERNAME:pendingEmail, PASSWORD:window._pw}}); window._pw = null; saveAuth(r, pendingEmail); await boot(); }
-        else authScreen("login", "인증이 끝났어요. 로그인해 주세요.");
-        return;
+      if(mode==="forgot"){
+        pendingEmail = v("#aEmail");
+        const r = await SB.auth.resetPasswordForEmail(pendingEmail, {redirectTo: appUrl()});
+        if(r.error) throw r.error;
+        authScreen("login", "재설정 링크를 보냈어요. 메일의 링크를 눌러 주세요.");
       }
-      if(mode==="forgot"){ pendingEmail = v("#aEmail"); await cog("ForgotPassword", {ClientId:CFG.clientId, Username:pendingEmail}); authScreen("reset"); return }
-      if(mode==="reset"){ await cog("ConfirmForgotPassword", {ClientId:CFG.clientId, Username:pendingEmail, ConfirmationCode:v("#aCode"), Password:$("#aPw").value}); authScreen("login", "비밀번호를 바꿨어요. 로그인해 주세요."); return }
-    }catch(e){
-      if(e.code==="UserNotConfirmedException"){ authScreen("confirm", "이메일 인증이 아직 안 됐어요."); return }
-      $("#aErr").textContent = e.message; go.disabled = false; go.textContent = label;
-    }
+      if(mode==="reset"){
+        const pw = $("#aPw").value;
+        if(pw.length < 8) throw new Error("비밀번호는 8자 이상이어야 해요.");
+        const r = await SB.auth.updateUser({password:pw}); if(r.error) throw r.error;
+        toast("비밀번호를 바꿨어요"); await boot();
+      }
+    }catch(e){ $("#aErr").textContent = ko(e); go.disabled = false; go.textContent = label }
   };
 }
-document.addEventListener("click", async e=>{
+document.addEventListener("click", e=>{
   const b = e.target.closest("[data-auth]"); if(!b) return;
-  const m = b.dataset.auth;
   pendingEmail = ($("#aEmail")?.value || pendingEmail).trim();
-  if(m==="resend"){ try{ await cog("ResendConfirmationCode", {ClientId:CFG.clientId, Username:pendingEmail}); toast("코드를 다시 보냈어요") }catch(err){ toast(err.message) } return }
-  authScreen(m);
+  authScreen(b.dataset.auth);
 });
 
 /* ═════════ 처음 설정 ═════════ */
@@ -534,10 +523,10 @@ function onboardEcampus(fromSettings){
   $("#eGo").onclick = async ()=>{
     const go = $("#eGo"); go.disabled = true; go.innerHTML = '<span class="spin"></span>'; $("#eErr").textContent = "";
     try{
-      const r = await api("POST", "/me/ecampus", {username:$("#eId").value.trim(), password:$("#ePw").value});
+      const r = await fn("link", {username:$("#eId").value.trim(), password:$("#ePw").value});
       $("#ePw").value = "";
       toast(`${r.fullname||""}님, 연결됐어요. 처음 불러오는 데 1분쯤 걸려요`);
-      await loadMe(true);
+      await loadMe();
       if(fromSettings){ show("app"); render() } else startSurvey(true);
     }catch(e){ $("#eErr").textContent = e.message; go.disabled = false; go.textContent = "연결하기" }
   };
@@ -551,8 +540,8 @@ function onboardNotify(){
     ${notifyHowTo(topic)}
     <div class="spacer"></div>
     <div class="survey-nav"><button class="btn ghost" id="nTest">테스트</button><button class="btn" id="nDone">시작하기</button></div>`;
-  $("#nTest").onclick = ()=> api("POST","/me/test-push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
-  $("#nDone").onclick = ()=>{ ls.set("onboarded:"+AUTH.email, 1); show("app"); ui.tab="home"; render() };
+  $("#nTest").onclick = ()=> fn("test_push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
+  $("#nDone").onclick = ()=>{ ls.set("onboarded:"+uid(), 1); show("app"); ui.tab="home"; render() };
 }
 function notifyHowTo(topic){
   return `<ol class="steps" style="margin-top:6px">
@@ -605,7 +594,7 @@ function drawSurvey(){
 async function next(){
   if(sIdx < SURVEY.length-1){ sIdx++; drawSurvey(); return }
   ME.doc.profile = draft;
-  try{ await api("PUT","/me/doc",{profile:draft}) }catch(e){ toast(e.message) }
+  try{ await saveDocNow() }catch(e){ toast(e.message) }
   if(surveyOnboard) onboardNotify(); else { show("app"); ui.tab = "prog"; render(); toast("내 정보를 저장했어요") }
 }
 $("#sNext").onclick = next;
@@ -872,11 +861,13 @@ function studyGrad(){
     : empty("eCampus 수강 이력을 불러오거나 직접 추가하세요");
   return h;
 }
-function saveDoc(part){
-  saveDoc.p = Object.assign(saveDoc.p||{}, part); clearTimeout(saveDoc.t);
-  saveDoc.t = setTimeout(()=>{ const body = saveDoc.p; saveDoc.p = null; api("PUT","/me/doc",body).catch(e=>toast(e.message)) }, 500);
+// 설정 문서는 통째로 저장해요 (내 행만 수정 가능). 여러 번 바뀌면 0.5초 뒤 한 번만.
+async function saveDocNow(){
+  clearTimeout(saveDoc.t); saveDoc.pending = false;
+  must(await SB.from("profiles").update({doc: ME.doc, updated_at: new Date().toISOString()}).eq("user_id", uid()));
 }
-addEventListener("pagehide", ()=>{ if(saveDoc.p && AUTH) fetch("/api/me/doc",{method:"PUT",keepalive:true,headers:{"Authorization":"Bearer "+AUTH.id,"Content-Type":"application/json"},body:JSON.stringify(saveDoc.p)}) });
+function saveDoc(){ saveDoc.pending = true; clearTimeout(saveDoc.t); saveDoc.t = setTimeout(()=>saveDocNow().catch(e=>toast(e.message)), 500) }
+addEventListener("visibilitychange", ()=>{ if(document.hidden && saveDoc.pending) saveDocNow().catch(()=>{}) });
 function gradReqSheet(){
   const G = grad(), r = G.req || {"총 학점":130};
   sheet(`<div class="sh-title">졸업 요건</div><p class="note" style="margin-top:0">영역별 필요 학점을 입력하세요. 없는 영역은 비워 두면 돼요.</p>
@@ -919,11 +910,14 @@ function eventSheet(ev){
 }
 async function saveEvent(id){
   const allday = $("#evAllday").classList.contains("on"), date = $("#evDate").value;
-  const body = {id: id||undefined, title:$("#evTitle").value.trim(), start: allday ? date : `${date}T${$("#evTime").value||"09:00"}`,
+  const body = {id: id || ([...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,"0")).join("")),
+    title:$("#evTitle").value.trim(), start: allday ? date : `${date}T${$("#evTime").value||"09:00"}`,
     remind: eventSheet.sel.remind, color: eventSheet.sel.color, memo: $("#evMemo").value.trim(),
     done: id ? !!ME.events.find(e=>e.id===id)?.done : false};
   try{
-    const saved = await api("POST","/me/events", body);
+    if(!body.title) throw new Error("일정 제목을 입력해 주세요.");
+    if(!/^\d{4}-\d{2}-\d{2}/.test(body.start)) throw new Error("날짜를 골라 주세요.");
+    const saved = must(await SB.from("events").upsert(body).select("id,title,start,memo,remind,color,done").single());
     ME.events = (ME.events||[]).filter(e=>e.id!==saved.id).concat(saved);
     selected = saved.start.slice(0,10); $("#sheet").classList.add("hidden"); render(); toast("일정을 저장했어요");
   }catch(e){ toast(e.message) }
@@ -1020,17 +1014,17 @@ document.addEventListener("click", async ev=>{
   const a = act.dataset.act, id = act.dataset.id, close = ()=>$("#sheet").classList.add("hidden");
   if(a==="addev") eventSheet(null);
   if(a==="evsave") saveEvent(id);
-  if(a==="evdel"){ if(!confirm("이 일정을 삭제할까요?")) return; try{ await api("DELETE","/me/events/"+id); ME.events = ME.events.filter(e=>e.id!==id); close(); render(); toast("삭제했어요") }catch(e){ toast(e.message) } }
-  if(a==="evdone"){ const e = ME.events.find(x=>x.id===id); try{ const saved = await api("POST","/me/events",{...e, done:!e.done}); Object.assign(e, saved); close(); render() }catch(err){ toast(err.message) } }
+  if(a==="evdel"){ if(!confirm("이 일정을 삭제할까요?")) return; try{ must(await SB.from("events").delete().eq("id", id)); ME.events = ME.events.filter(e=>e.id!==id); close(); render(); toast("삭제했어요") }catch(e){ toast(e.message) } }
+  if(a==="evdone"){ const e = ME.events.find(x=>x.id===id); try{ must(await SB.from("events").update({done:!e.done}).eq("id", id)); e.done = !e.done; close(); render() }catch(err){ toast(err.message) } }
   if(a==="survey"){ close(); startSurvey(false) }
   if(a==="link"){ close(); onboardEcampus(true) }
-  if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await api("DELETE","/me/ecampus").catch(e=>toast(e.message)); close(); await loadMe(true); toast("연결을 해제했어요") }
-  if(a==="testpush") api("POST","/me/test-push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
+  if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await fn("unlink").catch(e=>toast(e.message)); close(); await loadMe(); toast("연결을 해제했어요") }
+  if(a==="testpush") fn("test_push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
   if(a==="copytopic"){ navigator.clipboard?.writeText(ME.topic).then(()=>toast("복사했어요")).catch(()=>toast(ME.topic)) }
   if(a==="logout"){ close(); logout() }
   if(a==="withdraw"){
     if(!confirm("정말 탈퇴할까요? 일정·설정·연결 정보가 모두 삭제되고 되돌릴 수 없어요.")) return;
-    try{ await api("DELETE","/me"); await cog("DeleteUser",{AccessToken:AUTH.access}); close(); ls.del("onboarded:"+AUTH.email); logout(); toast("탈퇴했어요") }catch(e){ toast(e.message) }
+    try{ const id0 = uid(); await fn("delete_account"); close(); ls.del("onboarded:"+id0); await logout(); toast("탈퇴했어요") }catch(e){ toast(e.message) }
   }
   if(a==="save"||a==="applied"){
     const key = a==="save"?"saved":"applied", M = marks();
@@ -1072,27 +1066,54 @@ $("#profStrip").onclick = ()=>startSurvey(false);
 $("#onlyOk").onclick = ()=>{ ui.onlyOk=!ui.onlyOk; render() };
 $("#hideClosed").onclick = ()=>{ ui.hideClosed=!ui.hideClosed; render() };
 $("#refresh").onclick = async ()=>{
-  try{ await api("POST","/me/refresh"); toast("eCampus를 확인하고 있어요…"); setTimeout(()=>loadMe(true).then(()=>toast("업데이트했어요")), 9000) }
-  catch(e){ toast(e.message); loadMe(true) }
+  try{ await fn("refresh"); toast("eCampus를 확인하고 있어요…"); setTimeout(()=>loadMe().then(()=>toast("업데이트했어요")), 12000) }
+  catch(e){ toast(e.message); loadMe() }
 };
 
 /* ═════════ 시작 ═════════ */
-async function loadMe(quiet){
-  ME = await api("GET","/me");
-  ME.doc.marks ||= {saved:{}, applied:{}}; ME.doc.targets ||= {}; ME.events ||= [];
+const DEF_DOC = {profile:null, grad:null, targets:{}, marks:{saved:{}, applied:{}},
+  settings:{brief:true, program_alert:"eligible", show_grade:false, lecture_alert:true, assign_alert:true}};
+async function loadMe(){
+  const id = uid();
+  const [p, ev, d, l, pr] = await Promise.all([
+    SB.from("profiles").select("doc,topic").eq("user_id", id).maybeSingle(),
+    SB.from("events").select("id,title,start,memo,remind,color,done"),
+    SB.from("user_data").select("data").eq("user_id", id).maybeSingle(),
+    SB.from("ecampus_links").select("username,fullname,status,linked_at").eq("user_id", id).maybeSingle(),
+    SB.from("shared").select("value").eq("key", "programs").maybeSingle(),
+  ]);
+  let prof = must(p);
+  if(!prof){ prof = must(await SB.from("profiles").insert({}).select("doc,topic").single()) }
+  const raw = prof.doc || {};
+  const docm = {...JSON.parse(JSON.stringify(DEF_DOC)), ...raw, settings:{...DEF_DOC.settings, ...(raw.settings||{})}, marks:{saved:{}, applied:{}, ...(raw.marks||{})}};
+  const data = must(d)?.data || {};
+  const newp = new Set(data.new_programs || []);
+  const programs = (must(pr)?.value?.items || []).map(x=>({...x, new: newp.has(x.id)}));
+  const link = must(l);
+  ME = { email: SESSION.user.email, doc: docm, topic: prof.topic, ntfy: CFG.ntfy || "https://ntfy.sh",
+    ecampus: link ? {...link, linked: Date.parse(link.linked_at)/1000} : null,
+    events: must(ev) || [], data, programs, ai: programs.some(x=>x.ai) || (data.assignments||[]).some(a=>a.guide?._ai) };
   if(!$("#app").classList.contains("hidden")) render();
   return ME;
 }
 async function boot(){
-  try{ await loadMe(true) }catch(e){ if(e.message==="login") return; authScreen("login", e.message); return }
-  if(!ls.get("onboarded:"+AUTH.email) && !ME.ecampus && !ME.doc.profile){ onboardEcampus(false); return }
+  try{ await loadMe() }catch(e){ authScreen("login", ko(e)); return }
+  if(!ls.get("onboarded:"+uid()) && !ME.ecampus && !ME.doc.profile){ onboardEcampus(false); return }
   show("app"); render();
 }
 (async ()=>{
   try{ CFG = await (await fetch("config.json", {cache:"no-store"})).json() }catch(e){ document.body.innerHTML = '<p style="padding:40px">config.json을 불러오지 못했어요. 배포 설정을 확인해 주세요.</p>'; return }
-  if(AUTH) boot(); else authScreen("login");
+  SB = supabase.createClient(CFG.url, CFG.anonKey, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+  SB.auth.onAuthStateChange((event, session)=>{
+    SESSION = session;
+    if(event === "PASSWORD_RECOVERY") authScreen("reset");
+  });
+  const { data } = await SB.auth.getSession();
+  SESSION = data.session;
+  if(location.hash.includes("type=recovery")) return authScreen("reset");
+  if(SESSION) boot(); else authScreen("login");
 })();
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && ME) loadMe(true).catch(()=>{}) });
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && ME && SESSION) loadMe().catch(()=>{}) });
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>

@@ -1,101 +1,111 @@
-name: AWS 배포 (Lambda + 앱)
+name: 배포 (Supabase + GitHub Pages)
 
-# main 브랜치에 push하면 Lambda 코드와 앱 화면이 AWS에 바로 배포돼요.
-# 깃허브 변수는 필요 없어요. 아래 AWS_ACCOUNT_ID만 채우면 나머지는 CloudFormation 스택에서 읽어 와요.
+# main에 push하면: DB 스키마 → Edge Functions → 인증 설정 → 앱 화면(GitHub Pages) 순서로 배포해요.
+# 필요한 깃허브 Secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-env:
-  AWS_ACCOUNT_ID: "000000000000"   # ← AWS 계정 번호 12자리
-  AWS_REGION: ap-northeast-2
-  STACK: ecampus
-
 permissions:
-  id-token: write
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+env:
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+  SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+  REF: ${{ secrets.SUPABASE_PROJECT_REF }}
 
 jobs:
-  deploy:
+  backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    outputs:
+      ready: ${{ steps.cfg.outputs.ready }}
     steps:
       - name: 설정 확인
         id: cfg
         run: |
-          if [ "$AWS_ACCOUNT_ID" = "000000000000" ]; then
-            echo "::notice::아직 AWS 계정 번호가 설정되지 않아 배포를 건너뛰어요. (.github/workflows/deploy.yml 의 AWS_ACCOUNT_ID)"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$REF" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::notice::Supabase 비밀값(SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD)이 아직 없어서 배포를 건너뛰어요."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
-        if: steps.cfg.outputs.skip != 'true'
+        if: steps.cfg.outputs.ready == 'true'
 
-      - uses: actions/setup-python@v5
-        if: steps.cfg.outputs.skip != 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.cfg.outputs.ready == 'true'
         with:
-          python-version: "3.12"
+          version: latest
 
-      - name: Lambda 패키지 만들기
-        if: steps.cfg.outputs.skip != 'true'
+      - name: 프로젝트 연결 + DB 스키마 적용
+        if: steps.cfg.outputs.ready == 'true'
         run: |
-          mkdir -p build
-          pip install -r requirements.txt --target build \
-            --platform manylinux2014_x86_64 --python-version 3.12 \
-            --implementation cp --only-binary=:all: --quiet
-          cp app/*.py build/
-          python -m py_compile build/core.py build/checker.py build/api.py build/index.py
-          (cd build && zip -qr ../lambda.zip .)
+          supabase link --project-ref "$REF" -p "$SUPABASE_DB_PASSWORD"
+          supabase db push -p "$SUPABASE_DB_PASSWORD"
 
-      - name: AWS 로그인 (OIDC, 키 없음)
-        if: steps.cfg.outputs.skip != 'true'
-        uses: aws-actions/configure-aws-credentials@v4
+      - name: Edge Functions 배포
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          APP_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          supabase secrets set --project-ref "$REF" APP_URL="$APP_URL"
+          supabase functions deploy checker --project-ref "$REF" --no-verify-jwt
+          supabase functions deploy api --project-ref "$REF"
+
+      - name: 인증 설정 (이메일 인증 없이 가입, 앱 주소 등록, 비밀번호 8자 이상)
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          APP_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          curl -fsS -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"site_url\":\"$APP_URL\",\"uri_allow_list\":\"$APP_URL\",\"mailer_autoconfirm\":true,\"password_min_length\":8}" >/dev/null
+          echo "인증 설정 완료"
+
+      - name: 비밀값 생성·예약 실행 연결 + 첫 수집
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          KEYS=$(supabase projects api-keys --project-ref "$REF" -o json)
+          SERVICE=$(echo "$KEYS" | jq -r '[.[] | select(.name=="service_role")][0].api_key // empty')
+          [ -n "$SERVICE" ] || SERVICE=$(echo "$KEYS" | jq -r '[.[] | select(.api_key|startswith("sb_secret_"))][0].api_key')
+          echo "::add-mask::$SERVICE"
+          BASE="https://$REF.supabase.co/functions/v1/checker"
+          curl -fsS -X POST "$BASE" -H "Authorization: Bearer $SERVICE" -H "Content-Type: application/json" \
+            -H "x-region: ap-northeast-2" -d '{"mode":"setup"}'
+          echo
+          curl -sS -X POST "$BASE" -H "Authorization: Bearer $SERVICE" -H "Content-Type: application/json" \
+            -H "x-region: ap-northeast-2" -d '{"mode":"programs","force":true}' --max-time 140 || true
+          echo
+
+  frontend:
+    needs: backend
+    if: needs.backend.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
         with:
-          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/${{ env.STACK }}-github-deploy
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: 스택 정보 읽기
-        if: steps.cfg.outputs.skip != 'true'
+          version: latest
+      - name: 앱 설정 파일 (공개 키만)
         run: |
-          out() { aws cloudformation describe-stacks --stack-name "$STACK" \
-                    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
-          {
-            echo "BUCKET=$(out BucketName)"
-            echo "CF_ID=$(out DistributionId)"
-            echo "CHECKER=$(out LambdaName)"
-            echo "API_FN=$(out ApiLambdaName)"
-            echo "CLIENT_ID=$(out CognitoClientId)"
-            echo "APP_URL=$(out AppUrl)"
-          } >> "$GITHUB_ENV"
-
-      - name: Lambda 코드 배포 (확인 + API)
-        if: steps.cfg.outputs.skip != 'true'
-        run: |
-          for fn in "$CHECKER" "$API_FN"; do
-            aws lambda update-function-code --function-name "$fn" \
-              --zip-file fileb://lambda.zip --query 'LastModified' --output text
-            aws lambda wait function-updated --function-name "$fn"
-          done
-
-      - name: 앱 화면 배포
-        if: steps.cfg.outputs.skip != 'true'
-        run: |
-          printf '{"region":"%s","clientId":"%s"}\n' "$AWS_REGION" "$CLIENT_ID" > docs/config.json
-          aws s3 sync docs/ "s3://$BUCKET/site/" --delete --cache-control "public, max-age=300"
-          aws cloudfront create-invalidation --distribution-id "$CF_ID" --paths "/*" \
-            --query 'Invalidation.Id' --output text
-
-      - name: 바로 한 번 확인 실행
-        if: steps.cfg.outputs.skip != 'true'
-        run: |
-          aws lambda invoke --function-name "$CHECKER" --log-type Tail \
-            --cli-binary-format raw-in-base64-out --payload '{"mode":"check"}' \
-            --cli-read-timeout 300 out.json --query 'LogResult' --output text | base64 -d | tail -25
-          cat out.json; echo
-          grep -q '"ok": true' out.json
-          echo "::notice::배포 완료 → $APP_URL"
+          KEYS=$(supabase projects api-keys --project-ref "$REF" -o json)
+          ANON=$(echo "$KEYS" | jq -r '[.[] | select(.name=="anon")][0].api_key // empty')
+          [ -n "$ANON" ] || ANON=$(echo "$KEYS" | jq -r '[.[] | select(.api_key|startswith("sb_publishable_"))][0].api_key')
+          printf '{"url":"https://%s.supabase.co","anonKey":"%s"}\n' "$REF" "$ANON" > docs/config.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - run: echo "::notice::앱 주소 → ${{ steps.deploy.outputs.page_url }}"

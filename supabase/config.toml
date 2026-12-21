@@ -1,0 +1,8 @@
+# Supabase CLI 설정 (배포용). project_id 는 배포 워크플로가 link 할 때 쓰여요.
+project_id = "ecampus-calendar"
+
+[functions.checker]
+verify_jwt = false   # pg_cron이 비밀 헤더(x-cron-secret)로 호출해요. 함수 안에서 직접 확인해요.
+
+[functions.api]
+verify_jwt = true    # 로그인한 사용자만
