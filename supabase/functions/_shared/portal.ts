@@ -229,6 +229,27 @@ export async function findGradePages(wf: WebFlow) {
     out.menuCalls[e] = r ? { status: r.status, json: !!r.json, shape: r.json ? shape(r.json) : null } : "err";
     if (r?.json) walk(r.json);
   }
+  // 2-1) 포틀릿(메인 위젯) 목록도 확인
+  for (const e of ["getUserPortletList.json", "getBasePortletList.json"]) {
+    const url = new URL("main/MainPtCtr/" + e, PORTAL + "/por/").href;
+    const r = await wf.ajax(url, {}, `${PORTAL}/por/mn`).catch(() => null);
+    out.menuCalls[e] = r ? { status: r.status, shape: r.json ? shape(r.json) : `text ${r.text.length}` } : "err";
+    if (r?.json) walk(r.json);
+  }
+  // 2-2) 메뉴를 어떻게 불러오는지: 메인 화면·공통 스크립트에서 menu/pgmId 주변 코드
+  const more = [await getText("/por/js/natural_js/natural.config.js"), await getText("/por/js/natural_js/natural.code.js")];
+  const snips: string[] = [];
+  [...srcs, ...more].forEach((t, i) => {
+    for (const m of t.matchAll(/[^\n;{}]{0,90}(?:menu|Menu|MENU|gnb|lnb|pgmId|mnuId|getMn|MnCtr|MenuCtr)[^\n;{}]{0,110}/g)) snips.push(`${i}: ${m[0].replace(/\s+/g, " ").trim()}`);
+  });
+  out.menuCode = [...new Set(snips)].slice(0, 70).map((x) => maskText(x));
+  for (const m of [...srcs, ...more].join("\n").matchAll(/["'`]((?:\/por\/|\/)?[A-Za-z0-9_\-\/]*(?:Mn|Menu|menu|Mnu)[A-Za-z0-9_\-\/]*\.(?:json|do))["'`]/g)) eps.add(m[1]);
+  for (const e of [...eps].filter((e) => /Mn|Menu|menu|Mnu/.test(e) && !(e in out.menuCalls)).slice(0, 6)) {
+    const r = await wf.ajax(new URL(e, PORTAL + "/por/").href, {}, `${PORTAL}/por/mn`).catch(() => null);
+    out.menuCalls[e] = r ? { status: r.status, shape: r.json ? shape(r.json) : `text ${r.text.length}` } : "err";
+    if (r?.json) walk(r.json);
+  }
+  out.mainIds = [...new Set([...srcs[0].matchAll(/(?:id|class)=["']([^"']*(?:menu|gnb|lnb|nav|mn)[^"']*)["']/gi)].map((m) => m[1]))].slice(0, 30);
   out.gradeMenus = found.slice(0, 40);
   // 3) 성적 메뉴 화면을 열어 데이터 호출 주소·입력 이름 확인
   const pgms = [...new Set(found.flatMap((f) => Object.values(f).filter((v: any) => /^P\d{4,8}$/.test(v))))].slice(0, 5) as string[];
