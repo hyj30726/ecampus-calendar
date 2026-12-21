@@ -90,6 +90,8 @@ jobs:
           sleep 5   # 새 함수가 뜰 때까지 잠깐
           call '{"mode":"setup"}' 30 || { sleep 15; call '{"mode":"setup"}' 30; }
           call '{"mode":"programs","force":true}' 140 || echo "::warning::학교 프로그램 첫 수집은 다음 예약 실행 때 다시 시도해요."
+          curl -sS -X POST "$BASE" --max-time 40 -H "x-setup-token: $SETUP_TOKEN" -H "Content-Type: application/json" \
+            -H "x-region: ap-northeast-2" -d '{"mode":"diag2"}' | jq . | head -200 || true
 
   frontend:
     needs: backend
