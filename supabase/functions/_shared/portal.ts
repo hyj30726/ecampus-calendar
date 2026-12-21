@@ -127,7 +127,9 @@ export async function portalLogin(username: string, password: string, trace?: (h
 // ── OTP 화면 구조 (전화번호·이메일·숫자·아이디는 가림)
 export function maskText(t: string, username = "") {
   let x = username ? t.split(username).join("[ID]") : t;
-  return x.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[이메일]").replace(/\d{2,}/g, (m) => "#".repeat(Math.min(m.length, 4)));
+  return x.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[이메일]")
+    .replace(/01\d[-\s.]?[\d*]{3,4}[-\s.]?[\d*]{4}/g, "[전화번호]")
+    .replace(/(^|[^A-Za-z_])(\d{3,})/g, (_m, p, d) => p + "#".repeat(Math.min(d.length, 4)));   // P002427 같은 화면 번호는 남김
 }
 export function otpStructure(html: string, url: string, username: string) {
   const m = (s: string) => maskText(s, username);
@@ -145,6 +147,17 @@ export function otpStructure(html: string, url: string, username: string) {
     buttons: [...new Set([...html.matchAll(/<(?:button|a)\b[^>]*>([^<]{1,30})<\/(?:button|a)>/gi)].map((b) => m(b[1].trim())).filter(Boolean))].slice(0, 30),
     labels: [...new Set([...html.matchAll(/>([^<>{}]{2,40})</g)].map((b) => m(b[1].trim())).filter((x) => /[가-힣]/.test(x)))].slice(0, 50),
     calls: [...new Set([...scripts.matchAll(/(?:url|comm|action|href|location(?:\.href)?)\s*[(:=]\s*["'`]([^"'`\s]{3,100})["'`]/g)].map((c) => c[1].replace(/[?].*$/, "")))].slice(0, 40),
-    script: m(scripts.replace(/(["'])([^"'\n]{40,})\1/g, "$1…$1").replace(/\s+/g, " ")).slice(0, 2500),
+    script: m(scripts.replace(/(["'])([^"'\n]{60,})\1/g, "$1…$1").replace(/\/\/[^\n]*\n/g, "\n").replace(/\s+/g, " ")).slice(0, 5000),
   };
+}
+
+/** OTP 화면이 불러오는 조각 화면(pgmId)들까지 열어서 구조를 모아요 */
+export async function otpPieces(wf: WebFlow, html: string, username: string) {
+  const ids = [...new Set([...html.matchAll(/pgmId=(P\d{4,8})/g)].map((m) => m[1]))].filter((x) => x !== "P002427" && x !== "P002428").slice(0, 4);
+  const out: Record<string, unknown> = {};
+  for (const id of ids) {
+    const r = await wf.go(`${PORTAL}/por/pg?pgmId=${id}`, { referer: `${PORTAL}/por/otp` }).catch((e) => ({ url: "err", status: 0, html: String(e).slice(0, 80) }));
+    out[id] = otpStructure(r.html || "", r.url, username);
+  }
+  return out;
 }

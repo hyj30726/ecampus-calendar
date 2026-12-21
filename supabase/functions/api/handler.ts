@@ -3,7 +3,7 @@
 import { Cfg, Ecampus, EcampusError, Notifier, seal } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
-import { maskText, otpStructure, portalLogin } from "../_shared/portal.ts";
+import { maskText, otpPieces, otpStructure, portalLogin } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -93,7 +93,8 @@ export function makeApi(db: Db, opts: {
           try {
             const wf = await portalLogin(username, password, (h) => hops.push({ ...h, text: undefined, script: undefined }));
             const last = wf.lastPage || { url: "", html: "" };
-            return json(200, { stage: /\/por\/otp/.test(last.url) ? "otp" : "unknown", structure: otpStructure(last.html, last.url, username), hops: hops.slice(-5).map((h) => JSON.parse(JSON.stringify(h, (_k, v) => typeof v === "string" ? maskText(v, username) : v))) });
+            const pieces = await otpPieces(wf, last.html, username).catch((e) => ({ error: String(e).slice(0, 80) }));
+            return json(200, { stage: /\/por\/otp/.test(last.url) ? "otp" : "unknown", pieces, structure: otpStructure(last.html, last.url, username), hops: hops.slice(-5).map((h) => JSON.parse(JSON.stringify(h, (_k, v) => typeof v === "string" ? maskText(v, username) : v))) });
           } catch (e) {
             if (e instanceof EcampusError) return json(400, { error: e.message });
             console.log("portal_start:", String(e).slice(0, 200));
