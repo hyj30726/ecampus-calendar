@@ -1381,7 +1381,12 @@ async function boot(){
   if(SESSION) boot(); else authScreen("login");
 })();
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && ME && SESSION) loadMe().catch(()=>{}) });
-if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
+  // 새 버전이 설치되면 한 번 자동으로 새로고침
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", ()=>{ if(!reloaded && navigator.serviceWorker.controller){ reloaded = true; location.reload() } });
+}
 
 /* ═════════ 시작 화면 + 띠링 ═════════ */
 function chime(){
