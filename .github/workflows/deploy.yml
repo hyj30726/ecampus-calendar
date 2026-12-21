@@ -54,9 +54,9 @@ jobs:
         if: steps.cfg.outputs.ready == 'true'
         run: |
           supabase link --project-ref "$REF"
-          # CLI 버전에 따라 원격 지정 옵션 이름이 달라요 (--remote / --linked)
-          echo y | supabase db push --remote -p "$SUPABASE_DB_PASSWORD" \
-            || echo y | supabase db push --linked -p "$SUPABASE_DB_PASSWORD"
+          echo y | supabase db push --remote -p "$SUPABASE_DB_PASSWORD" || {
+            echo "::error::DB 비밀번호가 맞지 않거나 DB에 연결하지 못했어요. Supabase에서 비밀번호를 재설정하고 SUPABASE_DB_PASSWORD 비밀값을 바꿔 주세요."
+            exit 1; }
 
       - name: Edge Functions 배포
         if: steps.cfg.outputs.ready == 'true'
