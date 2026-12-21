@@ -190,6 +190,7 @@ nav.tabs .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--c-due
 .timein{font:inherit;font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .photos{display:flex;flex-direction:column;gap:10px}
 .photos img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--soft)}
+.gsum2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gsum2 .pk+.pk{border-left:1px solid var(--line);padding-left:12px}
 .pushstate{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:4px 0 10px}
 .orig{white-space:pre-wrap;line-height:1.7;font-size:14.5px;color:var(--ink2);background:var(--soft);border-radius:14px;padding:16px;max-height:none}
 .linkbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:650;margin-top:8px;text-decoration:none;color:var(--ink)}
@@ -943,40 +944,41 @@ function gradeEstimate(c){
   }
   return {rows, sum, wDone, score: wDone ? sum/(wDone*100)*100 : null, noW, r};
 }
+function portalBox(){
+  const P = ME.portal, g = D().portal;
+  if(!P) return `<div class="box" style="margin-top:12px"><h5>ON국민 성적 연결</h5>
+    <p class="note" style="margin-top:4px">ON국민에 올라온 <b>확정 성적</b>(과목별 학점·현재 학기 평점·전체 평점)을 가져오고, 새 성적이 뜨면 알려 드려요.</p>
+    <div class="stack" style="margin-top:10px"><input id="pId" class="field" placeholder="ON국민 통합아이디" autocomplete="username" value="${esc(ME.ecampus?.username||"")}"><input id="pPw" class="field" type="password" placeholder="ON국민 비밀번호" autocomplete="current-password"></div>
+    <div class="err" id="pErr"></div>
+    <button class="btn" data-act="portallink" style="margin-top:6px">연결하기</button>
+    <p class="note">비밀번호는 서버에서 AES-256으로 암호화해 보관하고, 성적 확인에만 써요. 앱 화면에서도 다시 볼 수 없고, 연결 해제하면 바로 지워져요. 로그인은 한 번만 시도해요(학교는 5번 틀리면 계정을 잠가요).</p></div>`;
+  if(P.status==="invalid") return `<div class="box" style="margin-top:12px"><h5>ON국민 연결이 끊겼어요</h5><p class="note">${esc(P.message||"비밀번호가 바뀌었을 수 있어요.")}</p><button class="btn" data-act="portalre" style="margin-top:8px">다시 연결</button></div>`;
+  if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 연결됨 · ${esc(P.username)}</h5><p class="note">성적을 가져오는 중이에요. 몇 분 뒤 새로고침해 주세요.</p><button class="linkish danger" data-act="portalunlink" style="margin-top:6px">연결 해제</button></div>`;
+  const cur = g.current || {}, tot = g.total || {};
+  const kpi = (label, x) => `<div class="pk"><div class="muted">${label}</div><div class="gpa">${x?.gpa!=null?Number(x.gpa).toFixed(2):"–"}<span> / 4.5</span></div><div class="muted" style="font-size:12px">${x?.credits!=null?`취득 ${x.credits}학점`:""}${x?.term?` · ${esc(x.term)}`:""}</div></div>`;
+  return `<div class="box gsum2" style="margin-top:12px">${kpi("현재 학기 평점", cur)}${kpi("전체 평점 (누적)", tot)}</div>
+    ${(cur.courses||[]).length?`<div class="box" style="padding:4px 16px;margin-top:10px">${cur.courses.map(c=>`<div class="frow"><span class="fi">${esc(c.name)}</span><span class="ff muted">${c.credit!=null?esc(String(c.credit))+"학점":""}</span><span class="fr"><b>${esc(c.grade||"미입력")}</b></span></div>`).join("")}</div>`:`<p class="note" style="margin:8px 4px">이번 학기 성적이 아직 올라오지 않았어요.</p>`}
+    <p class="note" style="margin:6px 4px">ON국민 기준 · ${g.updated?fmt(g.updated)+" 확인":""} · <button class="linkish danger" data-act="portalunlink">연결 해제</button></p>`;
+}
 function studyGrades(){
-  const groups = courseGroups();
-  if(!groups.length) return `<div style="margin-top:12px">${empty(ME.ecampus?"아직 등록된 성적이 없어요":"eCampus를 연결하면 성적이 보여요")}</div>`;
-  const open = (ui.gopen ||= {});
-  const ests = groups.map(c=>({c, e:gradeEstimate(c)}));
-  const withScore = ests.filter(x=>x.e.score!=null);
-  let gpaLine = "";
-  if(withScore.length){
-    let cr = 0, pt = 0;
-    withScore.forEach(x=>{ const k = courseCredit(x.c.name); cr += k; pt += k*letterOf(x.e.score)[2] });
-    gpaLine = `<div class="box gsum"><div><div class="muted" style="font-size:12.5px">이번 학기 예상 평점</div><div class="gpa">${(pt/cr).toFixed(2)}<span> / 4.5</span></div></div>
-      <div class="muted" style="font-size:12px;text-align:right;line-height:1.5">${withScore.length}과목 · ${cr}학점 기준<br>절대평가로 추정한 값이에요</div></div>`;
-  }
-  return gpaLine + ests.map(({c,e})=>{
-    const L = e.score!=null ? letterOf(e.score) : null, isOpen = !!open[c.id];
-    const reflect = e.wDone ? Math.round(e.wDone*100) : 0;
-    const head = `<button class="ghead" data-gopen="${c.id}">
-        <span class="gname">${esc(c.name)}<small>${e.score!=null ? `${nf(e.score,1)}점 · 반영 ${reflect}%` : e.noW ? "비중 정보 없음" : "아직 채점 전"}${c.items.some(g=>g.new)?' · <b class="newdot">새 성적</b>':""}</small></span>
-        <span class="glet ${L?"":"none"}">${L?L[1]:"–"}</span><span class="chev">${isOpen?"▴":"▾"}</span></button>`;
+  const groups = courseGroups(), open = (ui.gopen ||= {});
+  let h = portalBox();
+  if(!groups.length) return h;
+  h += `<div class="sec"><h3>eCampus 과제별 점수</h3><span class="more">참고용</span></div>`;
+  return h + groups.map(c=>{
+    const e = gradeEstimate(c), isOpen = !!open[c.id];
+    const graded = c.items.filter(g=>g.graded).length;
+    const head = `<button class="ghead" data-gopen="${c.id}"><span class="gname">${esc(c.name)}<small>채점 ${graded}/${c.items.length}개${e.score!=null?` · 반영된 점수 ${nf(e.sum)}점`:""}${c.items.some(g=>g.new)?' · <b class="newdot">새 점수</b>':""}</small></span><span class="chev">${isOpen?"▴":"▾"}</span></button>`;
     const body = e.rows.map(({g,w,ratio,hasScore,pts})=>{
       const left = hasScore ? `${nf(g.raw)}<span class="op">/</span>${nf(g.max)}` : `<span class="muted">미채점</span>`;
-      const wpart = w!=null ? `<span class="op">×</span>${nf(w*100,1)}%` : `<span class="muted"> (비중 없음)</span>`;
+      const wpart = w!=null ? `<span class="op">×</span>${nf(w*100,1)}%` : "";
       const right = pts!=null ? `<b>${nf(pts)}</b>` : hasScore ? `<span class="muted">${nf(ratio*100,1)}%</span>` : `<span class="muted">–</span>`;
       return `<div class="frow"><span class="fi">${esc(g.item)}</span><span class="ff">${left}${wpart}</span><span class="fr">${right}</span></div>`;
     }).join("");
     const parts = e.rows.filter(x=>x.pts!=null).map(x=>nf(x.pts));
-    const foot = e.score!=null ? `<div class="ftot">
-        <div class="frow"><span class="fi">합계</span><span class="ff">${parts.join(" + ")}</span><span class="fr"><b>${nf(e.sum)}</b></span></div>
-        ${reflect<100?`<div class="frow"><span class="fi">100점 환산</span><span class="ff">${nf(e.sum)} ÷ ${reflect} × 100</span><span class="fr"><b>${nf(e.score,1)}</b></span></div>`:""}
-        <div class="frow"><span class="fi">예상 학점</span><span class="ff muted">${L[0]}점 이상 → ${L[1]} (${L[2].toFixed(1)})</span><span class="fr"><b>${L[1]}</b></span></div></div>`
-      : `<p class="note" style="margin:8px 0 0">${e.noW?"비중이 없으면 학점을 계산할 수 없어요. '목표 학점' 탭에서 강의계획서의 비중(%)을 입력해 주세요.":"채점된 항목이 생기면 계산해 드려요."}</p>`;
-    return `<div class="gcard ${isOpen?"open":""}">${head}<div class="gbody">${body}${foot}
-      ${e.noW && e.score!=null?`<p class="note" style="margin:8px 0 0">비중이 없는 항목은 빠졌어요. '목표 학점' 탭에서 입력할 수 있어요.</p>`:""}</div></div>`;
-  }).join("") + `<p class="note" style="margin:10px 4px">학점은 95·90·85… 절대평가 기준으로 추정해요. 상대평가 과목은 실제와 다를 수 있어요.</p>`;
+    const foot = parts.length ? `<div class="ftot"><div class="frow"><span class="fi">합계</span><span class="ff">${parts.join(" + ")}</span><span class="fr"><b>${nf(e.sum)}</b></span></div></div>` : "";
+    return `<div class="gcard ${isOpen?"open":""}">${head}<div class="gbody">${body}${foot}</div></div>`;
+  }).join("");
 }
 
 /* ═════════ 학업: 목표 학점 계산기 ═════════ */
@@ -1256,6 +1258,15 @@ document.addEventListener("click", async ev=>{
   if(a==="link"){ close(); onboardEcampus(true) }
   if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await fn("unlink").catch(e=>toast(e.message)); close(); await loadMe(); toast("연결을 해제했어요") }
   if(a==="testpush") testPush();
+  if(a==="portallink"){
+    const id = $("#pId").value.trim(), pw = $("#pPw").value; $("#pErr").textContent = "";
+    if(!id || !pw){ $("#pErr").textContent = "통합아이디와 비밀번호를 입력해 주세요."; return }
+    act.disabled = true; act.textContent = "ON국민에 로그인하는 중…";
+    try{ await fn("portal_link", {username:id, password:pw}); $("#pPw").value = ""; toast("ON국민을 연결했어요. 성적을 가져올게요"); await loadMe(); render() }
+    catch(e){ $("#pErr").textContent = e.message; act.disabled = false; act.textContent = "연결하기" }
+  }
+  if(a==="portalre"){ ME.portal = null; render() }
+  if(a==="portalunlink"){ if(confirm("ON국민 연결을 해제할까요? 저장된 비밀번호와 성적이 지워져요.")){ await fn("portal_unlink").catch(e=>toast(e.message)); await loadMe(); render(); toast("연결을 해제했어요") } }
   if(a==="caladd"){
     const u = $("#calUrl").value.trim(), cals = (doc().cals ||= []);
     $("#calErr").textContent = "";
@@ -1327,12 +1338,13 @@ const DEF_DOC = {profile:null, grad:null, targets:{}, marks:{saved:{}, applied:{
   settings:{brief:true, brief_time:"08:00", ext_show:true, program_alert:"eligible", show_grade:false, lecture_alert:true, assign_alert:true}};
 async function loadMe(){
   const id = uid();
-  const [p, ev, d, l, pr] = await Promise.all([
+  const [p, ev, d, l, pr, pl] = await Promise.all([
     SB.from("profiles").select("doc,topic").eq("user_id", id).maybeSingle(),
     SB.from("events").select("id,title,start,memo,remind,color,done"),
     SB.from("user_data").select("data").eq("user_id", id).maybeSingle(),
     SB.from("ecampus_links").select("username,fullname,status,linked_at").eq("user_id", id).maybeSingle(),
     SB.from("shared").select("value").eq("key", "programs").maybeSingle(),
+    (async()=>{ try{ return await SB.from("portal_links").select("username,status,message,checked_at").eq("user_id", id).maybeSingle() }catch(e){ return {error:e} } })(),
   ]);
   let prof = must(p);
   if(!prof){ prof = must(await SB.from("profiles").insert({}).select("doc,topic").single()) }
@@ -1344,6 +1356,7 @@ async function loadMe(){
   const link = must(l);
   ME = { email: SESSION.user.email, doc: docm, topic: prof.topic, ntfy: CFG.ntfy || "https://ntfy.sh",
     ecampus: link ? {...link, linked: Date.parse(link.linked_at)/1000} : null,
+    portal: pl && !pl.error ? pl.data : null,
     events: must(ev) || [], data, programs, ai: programs.some(x=>x.ai) || (data.assignments||[]).some(a=>a.guide?._ai) };
   if(!$("#app").classList.contains("hidden")) render();
   return ME;

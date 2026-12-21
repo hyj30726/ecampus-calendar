@@ -30,6 +30,10 @@ export interface Db {
   deleteUser(uid: string): Promise<void>;
   addSub(uid: string, sub: PushSub): Promise<void>;
   feedKey(uid: string): Promise<string | null>;
+  portal(uid: string): Promise<{ username: string; pw_enc: string; status: string } | null>;
+  savePortal(uid: string, username: string, pw_enc: string): Promise<void>;
+  updatePortal(uid: string, fields: Record<string, unknown>): Promise<void>;
+  deletePortal(uid: string): Promise<void>;
   setFeedKey(uid: string, key: string): Promise<void>;
   delSub(endpoint: string, uid?: string): Promise<void>;
 }
@@ -90,6 +94,19 @@ export class SupabaseDb implements Db {
   async deleteLink(uid: string) {
     must(await this.sb.from("ecampus_tokens").delete().eq("user_id", uid));
     must(await this.sb.from("ecampus_links").delete().eq("user_id", uid));
+  }
+  async portal(uid: string) {
+    const r = await this.sb.from("portal_links").select("username,pw_enc,status").eq("user_id", uid).maybeSingle();
+    return r.error ? null : (r.data as any);
+  }
+  async savePortal(uid: string, username: string, pw_enc: string) {
+    must(await this.sb.from("portal_links").upsert({ user_id: uid, username, pw_enc, status: "ok", message: null, linked_at: new Date().toISOString() }));
+  }
+  async updatePortal(uid: string, fields: Record<string, unknown>) {
+    must(await this.sb.from("portal_links").update(fields).eq("user_id", uid));
+  }
+  async deletePortal(uid: string) {
+    must(await this.sb.from("portal_links").delete().eq("user_id", uid));
   }
   async feedKey(uid: string) {
     return (must(await this.sb.from("profiles").select("feed_key").eq("user_id", uid).maybeSingle()) as any)?.feed_key ?? null;

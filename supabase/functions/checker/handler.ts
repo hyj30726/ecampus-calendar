@@ -4,9 +4,10 @@
 //   {"mode":"programs"}                 학교 프로그램 수집 (25분에 한 번만 실제 수집)
 //   {"mode":"user", "user": uid, "brief"?: true}
 import { vapid } from "../_shared/db.ts";
-import { Cfg, collectPrograms, Ecampus, htmlToText, Notifier, nowTs, Summarizer, WebFlow } from "../_shared/core.ts";
+import { Cfg, collectPrograms, Ecampus, htmlToText, Notifier, nowTs, Summarizer, unseal, WebFlow } from "../_shared/core.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { processUser } from "../_shared/process.ts";
+import { PORTAL, portalLogin } from "../_shared/portal.ts";
 
 const json = (code: number, body: unknown) =>
   new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
@@ -122,6 +123,39 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
         ssoPage = res.html.replace(/diag-not-a-password/g, "***").replace(/\s+/g, " ").slice(0, 2500);
       } catch (e) { ssoPage = String(e); }
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
+    }
+
+    if (body.mode === "diag_portal_explore" && okAdmin) {
+      // 연결된 사용자로 로그인한 뒤 '구조'만 확인해요 (주소·메뉴 이름·JSON 키). 성적 값이나 이름은 출력하지 않아요.
+      const out: any = {};
+      const key = await db.setting("token_key");
+      for (const uid of await db.users()) {
+        const pl = await db.portal(uid);
+        if (!pl || pl.status === "invalid" || !key) continue;
+        const hops: any[] = [];
+        try {
+          const wf = await portalLogin(pl.username, await unseal(key, pl.pw_enc), (h) => hops.push({ ...h, text: undefined }));
+          out.login = "ok";
+          out.hops = hops.slice(-8);
+          const home = await wf.go(`${PORTAL}/por/mn`).catch((e) => ({ url: "err " + e, status: 0, html: "" }));
+          const h = home.html || "";
+          out.home = { url: home.url, status: home.status, len: h.length,
+            scripts: [...h.matchAll(/<script[^>]*src=["']([^"']+)["']/gi)].map((m) => m[1]).slice(0, 30),
+            urls: [...new Set([...h.matchAll(/["'`](\/?(?:por|restapi|[a-z]+\/restapi)[A-Za-z0-9_\-\/.?=&]*)["'`]/g)].map((m) => m[1]))].slice(0, 80) };
+          for (const u of (body.try || [])) {
+            const r = await wf.go(new URL(u, PORTAL + "/por/").href).catch((e) => ({ url: "err", status: 0, html: String(e) }));
+            const t = r.html || "";
+            let shape: any = null;
+            try { const j = JSON.parse(t); const keys = (o: any, d = 0): any => Array.isArray(o) ? (o.length ? [keys(o[0], d + 1), `×${o.length}`] : []) : o && typeof o === "object" && d < 4 ? Object.fromEntries(Object.entries(o).slice(0, 40).map(([k, v]) => [k, typeof v === "object" ? keys(v, d + 1) : (/(nm|name|title|menu)/i.test(k) && /성적|학점|평점|학적|메뉴|조회/.test(String(v)) ? String(v).slice(0, 30) : typeof v)])) : typeof o; shape = keys(j); } catch (_) { /* html */ }
+            out[u] = { final: r.url.replace(/[?].*$/, ""), status: r.status, len: t.length, shape,
+              menu: shape ? null : [...new Set([...t.matchAll(/(?:pgmId|menuId)[=:"' ]+([A-Z]?\d{5,8})[^<]{0,80}?(성적[^<"']{0,20}|학점[^<"']{0,20}|평점[^<"']{0,20})/g)].map((m) => m[1] + " " + m[2]))].slice(0, 30),
+              calls: [...new Set([...t.matchAll(/(?:comm|url)\s*[(:]\s*["'`]([^"'`]{4,120})["'`]/g)].map((m) => m[1]))].slice(0, 40),
+              words: [...new Set(t.match(/(성적|학점|평점)[가-힣 ]{0,12}/g) || [])].slice(0, 30) };
+          }
+        } catch (e) { out.login = String((e as Error).message || e).slice(0, 160); out.hops = hops.slice(-8); }
+        break;
+      }
+      return json(200, out);
     }
 
     if (body.mode === "diag_fetch" && okAdmin) {

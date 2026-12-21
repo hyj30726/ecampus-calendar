@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      portal_try:
+        description: "ON국민 구조 확인용 주소 목록 (JSON 배열)"
+        required: false
+        default: "[]"
 
 permissions:
   contents: read
@@ -92,7 +97,9 @@ jobs:
           call '{"mode":"setup"}' 30 || { sleep 15; call '{"mode":"setup"}' 30; }
           call '{"mode":"programs","force":true}' 140 || echo "::warning::학교 프로그램 첫 수집은 다음 예약 실행 때 다시 시도해요."
           call '{"mode":"diag_push"}' 40 || true
-          curl -sS -X POST "$BASE" --max-time 60 -H "x-setup-token: $SETUP_TOKEN" -H "Content-Type: application/json" -H "x-region: ap-northeast-2" -d '{"mode":"diag_fetch","urls":["https://portal.kookmin.ac.kr/por/pg?pgmId=P002427"],"max":40000}' | jq -r '.[] | .body' | grep -oE "<form[^>]*(loginFormEnc|loginForm)[^>]*>.{0,900}|<input[^>]*(rsa|hidden)[^>]*>" | sed -E 's/value="[0-9a-fA-F]{40,}"/value="(긴 값)"/g' | head -40 || true
+          PORTAL_TRY='${{ github.event.inputs.portal_try || '[]' }}'
+          echo "$PORTAL_TRY" | jq -e 'type=="array"' >/dev/null || PORTAL_TRY='[]'
+          curl -sS -X POST "$BASE" --max-time 120 -H "x-setup-token: $SETUP_TOKEN" -H "Content-Type: application/json" -H "x-region: ap-northeast-2" -d "{\"mode\":\"diag_portal_explore\",\"try\":${PORTAL_TRY:-[]}}" | jq . | head -300 || true
           echo "캘린더 구독 주소 확인 (없는 키 → 404 이어야 정상): $(curl -s -o /dev/null -w '%{http_code}' "https://$REF.supabase.co/functions/v1/ics?k=0000000000000000000000000000000000000000")"
 
   frontend:

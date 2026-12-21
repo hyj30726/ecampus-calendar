@@ -3,6 +3,7 @@
 import { Cfg, Ecampus, EcampusError, Notifier, seal } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
+import { portalLogin } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -83,6 +84,27 @@ export function makeApi(db: Db, opts: {
           const nt = new Notifier(c, u?.topic || null, { subs, vapid: vk, gone: (e) => db.delSub(e) });
           const n = await nt.push("✅ 알림 연결 완료", "이제 과제·성적·프로그램 알림을 받을 수 있어요.", "", "white_check_mark");
           return json(200, { ok: n > 0, delivered: n, devices: subs.length, results: nt.results });
+        }
+        case "portal_link": {
+          const username = String(body.username || "").trim(), password = String(body.password || "");
+          if (!username || !password || username.length > 40 || password.length > 100) return json(400, { error: "통합아이디와 비밀번호를 입력해 주세요." });
+          // 로그인은 딱 한 번만 시도해요 (학교는 5번 틀리면 계정을 잠가요)
+          try { await portalLogin(username, password); }
+          catch (e) {
+            if (e instanceof EcampusError) return json(400, { error: e.message });
+            return json(502, { error: "ON국민에 접속하지 못했어요. 잠시 후 다시 시도해 주세요." });
+          }
+          const key = await ensureSecrets(db, opts.baseUrl);
+          await db.savePortal(uid, username, await seal(key, password));
+          background(Promise.resolve().then(() => opts.kick(uid)));
+          return json(200, { ok: true });
+        }
+        case "portal_unlink": {
+          await db.deletePortal(uid);
+          const data = await db.data(uid);
+          delete data.portal;
+          await db.putData(uid, data);
+          return json(200, { ok: true });
         }
         case "feed": {
           // 캘린더 구독 키 확인 / 새로 만들기(이전 주소는 더 이상 안 열려요)
