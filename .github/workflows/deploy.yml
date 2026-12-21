@@ -53,8 +53,10 @@ jobs:
       - name: 프로젝트 연결 + DB 스키마 적용
         if: steps.cfg.outputs.ready == 'true'
         run: |
-          supabase link --project-ref "$REF" -p "$SUPABASE_DB_PASSWORD"
-          supabase db push -p "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$REF"
+          # CLI 버전에 따라 원격 지정 옵션 이름이 달라요 (--remote / --linked)
+          echo y | supabase db push --remote -p "$SUPABASE_DB_PASSWORD" \
+            || echo y | supabase db push --linked -p "$SUPABASE_DB_PASSWORD"
 
       - name: Edge Functions 배포
         if: steps.cfg.outputs.ready == 'true'
