@@ -945,22 +945,16 @@ function gradeEstimate(c){
   return {rows, sum, wDone, score: wDone ? sum/(wDone*100)*100 : null, noW, r};
 }
 function portalBox(){
-  const P = ME.portal, g = D().portal;
-  if(!P) return `<div class="box" style="margin-top:12px"><h5>ON국민 성적 연결</h5>
-    <p class="note" style="margin-top:4px">ON국민에 올라온 <b>확정 성적</b>(과목별 학점·현재 학기 평점·전체 평점)을 가져오고, 새 성적이 뜨면 알려 드려요.</p>
-    <div class="stack" style="margin-top:10px"><input id="pId" class="field" placeholder="ON국민 통합아이디" autocomplete="username" value="${esc(ME.ecampus?.username||"")}"><input id="pPw" class="field" type="password" placeholder="ON국민 비밀번호" autocomplete="current-password"></div>
-    <div class="err" id="pErr"></div>
-    <button class="btn" data-act="portallink" style="margin-top:6px">연결하기</button>
-    <p class="note">비밀번호는 서버에서 AES-256으로 암호화해 보관하고, 성적 확인에만 써요. 앱 화면에서도 다시 볼 수 없고, 연결 해제하면 바로 지워져요. 로그인은 한 번만 시도해요(학교는 5번 틀리면 계정을 잠가요).</p></div>`;
-  if(P.status==="invalid") return `<div class="box" style="margin-top:12px"><h5>ON국민 연결이 끊겼어요</h5><p class="note">${esc(P.message||"비밀번호가 바뀌었을 수 있어요.")}</p><button class="btn" data-act="portalre" style="margin-top:8px">다시 연결</button></div>`;
-  if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 연결됨 · ${esc(P.username)}</h5><p class="note">ON국민 성적 화면 읽는 기능을 마무리하는 중이에요. 아래 버튼으로 성적 화면 <b>구조</b>(주소·메뉴 이름)를 확인해 개발자에게 보내 주시면 바로 연결해 드려요. 점수·이름은 담기지 않아요.</p>
-    <button class="btn" data-act="portaldiag" style="margin-top:8px">성적 화면 구조 확인</button>
-    <button class="linkish danger" data-act="portalunlink" style="margin-top:10px">연결 해제</button></div>`;
+  const g = doc().portalGrades;
+  const form = `<div class="stack" style="margin-top:10px"><input id="pId" class="field" placeholder="ON국민 통합아이디" autocomplete="username" value="${esc(ME.ecampus?.username||"")}"><input id="pPw" class="field" type="password" placeholder="ON국민 비밀번호" autocomplete="current-password"></div>
+    <div class="err" id="pErr"></div><button class="btn" data-act="portalstart" style="margin-top:6px">ON국민 성적 불러오기</button>
+    <p class="note">비밀번호는 이번 로그인에만 쓰고 저장하지 않아요. ON국민은 로그인할 때 OTP 인증이 필요해서, 불러올 때마다 OTP 번호를 넣어야 해요. 로그인은 한 번만 시도해요(5번 틀리면 계정이 잠겨요).</p>`;
+  if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 성적</h5><p class="note" style="margin-top:4px">ON국민의 <b>확정 성적</b>(현재 학기 평점·전체 평점·과목별 학점)을 불러와요.</p>${form}</div>`;
   const cur = g.current || {}, tot = g.total || {};
   const kpi = (label, x) => `<div class="pk"><div class="muted">${label}</div><div class="gpa">${x?.gpa!=null?Number(x.gpa).toFixed(2):"–"}<span> / 4.5</span></div><div class="muted" style="font-size:12px">${x?.credits!=null?`취득 ${x.credits}학점`:""}${x?.term?` · ${esc(x.term)}`:""}</div></div>`;
   return `<div class="box gsum2" style="margin-top:12px">${kpi("현재 학기 평점", cur)}${kpi("전체 평점 (누적)", tot)}</div>
-    ${(cur.courses||[]).length?`<div class="box" style="padding:4px 16px;margin-top:10px">${cur.courses.map(c=>`<div class="frow"><span class="fi">${esc(c.name)}</span><span class="ff muted">${c.credit!=null?esc(String(c.credit))+"학점":""}</span><span class="fr"><b>${esc(c.grade||"미입력")}</b></span></div>`).join("")}</div>`:`<p class="note" style="margin:8px 4px">이번 학기 성적이 아직 올라오지 않았어요.</p>`}
-    <p class="note" style="margin:6px 4px">ON국민 기준 · ${g.updated?fmt(g.updated)+" 확인":""} · <button class="linkish danger" data-act="portalunlink">연결 해제</button></p>`;
+    ${(cur.courses||[]).length?`<div class="box" style="padding:4px 16px;margin-top:10px">${cur.courses.map(c=>`<div class="frow"><span class="fi">${esc(c.name)}</span><span class="ff muted">${c.credit!=null?esc(String(c.credit))+"학점":""}</span><span class="fr"><b>${esc(c.grade||"미입력")}</b></span></div>`).join("")}</div>`:""}
+    <details class="box" style="margin-top:10px"><summary class="muted" style="font-size:14px">${g.updated?fmt(g.updated)+"에 불러옴 · ":""}다시 불러오기</summary>${form}</details>`;
 }
 function studyGrades(){
   const groups = courseGroups(), open = (ui.gopen ||= {});
@@ -1260,26 +1254,19 @@ document.addEventListener("click", async ev=>{
   if(a==="link"){ close(); onboardEcampus(true) }
   if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await fn("unlink").catch(e=>toast(e.message)); close(); await loadMe(); toast("연결을 해제했어요") }
   if(a==="testpush") testPush();
-  if(a==="portallink"){
+  if(a==="copydiag"){ const t = $("#diagTxt").textContent; navigator.clipboard?.writeText(t).then(()=>toast("복사했어요")).catch(()=>{ const r = document.createRange(); r.selectNodeContents($("#diagTxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("선택된 글을 길게 눌러 복사해 주세요") }) }
+  if(a==="portalstart"){
     const id = $("#pId").value.trim(), pw = $("#pPw").value; $("#pErr").textContent = "";
     if(!id || !pw){ $("#pErr").textContent = "통합아이디와 비밀번호를 입력해 주세요."; return }
     act.disabled = true; act.textContent = "ON국민에 로그인하는 중…";
-    try{ await fn("portal_link", {username:id, password:pw}); $("#pPw").value = ""; toast("ON국민을 연결했어요. 성적을 가져올게요"); await loadMe(); render() }
-    catch(e){ $("#pErr").textContent = e.message; act.disabled = false; act.textContent = "연결하기" }
-  }
-  if(a==="portaldiag"){
-    act.disabled = true; act.textContent = "ON국민 확인 중… (최대 1분)";
     try{
-      const r = await fn("portal_diag");
+      const r = await fn("portal_start", {username:id, password:pw}); $("#pPw").value = "";
       const txt = JSON.stringify(r, null, 1);
-      sheet(`<div class="sh-title">성적 화면 구조</div><p class="note" style="margin-top:0">주소·메뉴 이름·항목 이름만 들어 있어요. 아래 내용을 확인한 뒤 '복사'해서 대화창에 붙여 넣어 주세요.</p>
+      sheet(`<div class="sh-title">OTP 화면 구조</div><p class="note" style="margin-top:0">로그인은 됐고, ON국민이 OTP 인증을 요구했어요. OTP 입력 단계를 완성하려면 아래 내용이 필요해요. 숫자·전화번호·이메일·아이디는 가려져 있어요. 확인 후 '복사'해서 대화창에 붙여 넣어 주세요.</p>
         <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`);
-    }catch(e){ toast(e.message); await loadMe(); render() }
-    act.disabled = false; act.textContent = "성적 화면 구조 확인";
+    }catch(e){ $("#pErr").textContent = e.message }
+    act.disabled = false; act.textContent = "ON국민 성적 불러오기";
   }
-  if(a==="copydiag"){ const t = $("#diagTxt").textContent; navigator.clipboard?.writeText(t).then(()=>toast("복사했어요")).catch(()=>{ const r = document.createRange(); r.selectNodeContents($("#diagTxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("선택된 글을 길게 눌러 복사해 주세요") }) }
-  if(a==="portalre"){ ME.portal = null; render() }
-  if(a==="portalunlink"){ if(confirm("ON국민 연결을 해제할까요? 저장된 비밀번호와 성적이 지워져요.")){ await fn("portal_unlink").catch(e=>toast(e.message)); await loadMe(); render(); toast("연결을 해제했어요") } }
   if(a==="caladd"){
     const u = $("#calUrl").value.trim(), cals = (doc().cals ||= []);
     $("#calErr").textContent = "";
@@ -1351,13 +1338,12 @@ const DEF_DOC = {profile:null, grad:null, targets:{}, marks:{saved:{}, applied:{
   settings:{brief:true, brief_time:"08:00", ext_show:true, program_alert:"eligible", show_grade:false, lecture_alert:true, assign_alert:true}};
 async function loadMe(){
   const id = uid();
-  const [p, ev, d, l, pr, pl] = await Promise.all([
+  const [p, ev, d, l, pr] = await Promise.all([
     SB.from("profiles").select("doc,topic").eq("user_id", id).maybeSingle(),
     SB.from("events").select("id,title,start,memo,remind,color,done"),
     SB.from("user_data").select("data").eq("user_id", id).maybeSingle(),
     SB.from("ecampus_links").select("username,fullname,status,linked_at").eq("user_id", id).maybeSingle(),
     SB.from("shared").select("value").eq("key", "programs").maybeSingle(),
-    (async()=>{ try{ return await SB.from("portal_links").select("username,status,message,checked_at").eq("user_id", id).maybeSingle() }catch(e){ return {error:e} } })(),
   ]);
   let prof = must(p);
   if(!prof){ prof = must(await SB.from("profiles").insert({}).select("doc,topic").single()) }
@@ -1369,7 +1355,6 @@ async function loadMe(){
   const link = must(l);
   ME = { email: SESSION.user.email, doc: docm, topic: prof.topic, ntfy: CFG.ntfy || "https://ntfy.sh",
     ecampus: link ? {...link, linked: Date.parse(link.linked_at)/1000} : null,
-    portal: pl && !pl.error ? pl.data : null,
     events: must(ev) || [], data, programs, ai: programs.some(x=>x.ai) || (data.assignments||[]).some(a=>a.guide?._ai) };
   if(!$("#app").classList.contains("hidden")) render();
   return ME;

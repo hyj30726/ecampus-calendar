@@ -120,5 +120,31 @@ export async function portalLogin(username: string, password: string, trace?: (h
     const msg = wf.lastAlert || htmlToText(r.html).slice(0, 80);
     throw new EcampusError(`ON국민 로그인에 실패했어요. 아이디·비밀번호를 확인해 주세요. (코드: portal-invalid${msg ? ": " + msg.slice(0, 40) : ""})`);
   }
+  wf.lastPage = { url: r.url, html: r.html };
   return wf;
+}
+
+// ── OTP 화면 구조 (전화번호·이메일·숫자·아이디는 가림)
+export function maskText(t: string, username = "") {
+  let x = username ? t.split(username).join("[ID]") : t;
+  return x.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[이메일]").replace(/\d{2,}/g, (m) => "#".repeat(Math.min(m.length, 4)));
+}
+export function otpStructure(html: string, url: string, username: string) {
+  const m = (s: string) => maskText(s, username);
+  const scripts = [...html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map((x) => x[1]).join("\n");
+  return {
+    url: url.replace(/[?].*$/, ""),
+    title: /<title>([^<]{0,60})/i.exec(html)?.[1],
+    forms: [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].map((f) => ({
+      attrs: m(f[1].replace(/\s+/g, " ")).slice(0, 160),
+      inputs: [...f[2].matchAll(/<(input|select|textarea)\b([^>]*)>/gi)].map((i) => {
+        const a = i[2]; const g = (k: string) => new RegExp(`${k}=["']([^"']*)["']`, "i").exec(a)?.[1];
+        return `${i[1]} name=${g("name") || g("id") || "?"} type=${g("type") || ""}`;
+      }).slice(0, 20),
+    })),
+    buttons: [...new Set([...html.matchAll(/<(?:button|a)\b[^>]*>([^<]{1,30})<\/(?:button|a)>/gi)].map((b) => m(b[1].trim())).filter(Boolean))].slice(0, 30),
+    labels: [...new Set([...html.matchAll(/>([^<>{}]{2,40})</g)].map((b) => m(b[1].trim())).filter((x) => /[가-힣]/.test(x)))].slice(0, 50),
+    calls: [...new Set([...scripts.matchAll(/(?:url|comm|action|href|location(?:\.href)?)\s*[(:=]\s*["'`]([^"'`\s]{3,100})["'`]/g)].map((c) => c[1].replace(/[?].*$/, "")))].slice(0, 40),
+    script: m(scripts.replace(/(["'])([^"'\n]{40,})\1/g, "$1…$1").replace(/\s+/g, " ")).slice(0, 2500),
+  };
 }

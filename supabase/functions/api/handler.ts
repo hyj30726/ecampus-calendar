@@ -1,9 +1,9 @@
 // 앱이 호출하는 기능 (로그인 필수). 일정·설정 읽기/쓰기는 앱이 DB에 직접 해요(행 단위 보안 규칙).
 //   link {username,password} / unlink / refresh / test_push / delete_account
-import { Cfg, Ecampus, EcampusError, Notifier, seal, unseal } from "../_shared/core.ts";
+import { Cfg, Ecampus, EcampusError, Notifier, seal } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
-import { portalLogin, portalStructure } from "../_shared/portal.ts";
+import { maskText, otpStructure, portalLogin } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -85,42 +85,19 @@ export function makeApi(db: Db, opts: {
           const n = await nt.push("✅ 알림 연결 완료", "이제 과제·성적·프로그램 알림을 받을 수 있어요.", "", "white_check_mark");
           return json(200, { ok: n > 0, delivered: n, devices: subs.length, results: nt.results });
         }
-        case "portal_link": {
+        case "portal_start": {
+          // 불러올 때마다 아이디·비밀번호를 받아 로그인만 하고 저장하지 않아요. (로그인은 한 번만 시도)
           const username = String(body.username || "").trim(), password = String(body.password || "");
           if (!username || !password || username.length > 40 || password.length > 100) return json(400, { error: "통합아이디와 비밀번호를 입력해 주세요." });
-          // 로그인은 딱 한 번만 시도해요 (학교는 5번 틀리면 계정을 잠가요)
-          try { await portalLogin(username, password); }
-          catch (e) {
+          const hops: any[] = [];
+          try {
+            const wf = await portalLogin(username, password, (h) => hops.push({ ...h, text: undefined, script: undefined }));
+            const last = wf.lastPage || { url: "", html: "" };
+            return json(200, { stage: /\/por\/otp/.test(last.url) ? "otp" : "unknown", structure: otpStructure(last.html, last.url, username), hops: hops.slice(-5).map((h) => JSON.parse(maskText(JSON.stringify(h), username))) });
+          } catch (e) {
             if (e instanceof EcampusError) return json(400, { error: e.message });
             return json(502, { error: "ON국민에 접속하지 못했어요. 잠시 후 다시 시도해 주세요." });
           }
-          const key = await ensureSecrets(db, opts.baseUrl);
-          await db.savePortal(uid, username, await seal(key, password));
-          background(Promise.resolve().then(() => opts.kick(uid)));
-          return json(200, { ok: true });
-        }
-        case "portal_diag": {
-          // 내 계정으로 로그인해서 성적 화면 '구조'만 확인 (결과는 이 사용자 앱에만 보여요)
-          const pl = await db.portal(uid);
-          if (!pl) return json(400, { error: "먼저 ON국민을 연결해 주세요." });
-          if (pl.status === "invalid") return json(400, { error: "ON국민 연결이 끊겼어요. 다시 연결해 주세요." });
-          const key = await ensureSecrets(db, opts.baseUrl);
-          const hops: any[] = [];
-          try {
-            const wf = await portalLogin(pl.username, await unseal(key, pl.pw_enc), (h) => hops.push({ ...h, text: undefined }));
-            const st = await portalStructure(wf, Array.isArray(body.try) ? body.try.filter((x: unknown) => typeof x === "string" && /^\/?por\//.test(x as string)).slice(0, 6) : []);
-            return json(200, { login: "ok", hops: hops.slice(-8), ...st });
-          } catch (e) {
-            if (e instanceof EcampusError) { await db.updatePortal(uid, { status: "invalid", message: e.message }); return json(400, { error: e.message }); }
-            return json(502, { error: "ON국민에 접속하지 못했어요: " + String(e).slice(0, 80), hops: hops.slice(-6) });
-          }
-        }
-        case "portal_unlink": {
-          await db.deletePortal(uid);
-          const data = await db.data(uid);
-          delete data.portal;
-          await db.putData(uid, data);
-          return json(200, { ok: true });
         }
         case "feed": {
           // 캘린더 구독 키 확인 / 새로 만들기(이전 주소는 더 이상 안 열려요)

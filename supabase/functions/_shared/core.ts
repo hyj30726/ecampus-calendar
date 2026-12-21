@@ -243,6 +243,7 @@ export class WebFlow {
   // 쿠키: 호스트 전용 + Domain 지정(.kookmin.ac.kr 처럼 하위 사이트 공유) 둘 다 지원
   jar = new Map<string, Map<string, string>>();       // key: "host:<호스트>" 또는 "dom:<도메인>"
   cookieLog: string[] = [];
+  lastPage: { url: string; html: string } | null = null;
   lastAlert = "";
   constructor(private trace?: (h: any) => void) {}
   private cookie(url: string) {
