@@ -404,7 +404,13 @@ export async function exploreKep4(wf: WebFlow, menuId = "M102948") {
     while (i >= 0 && out.length < 2) { out.push(maskText(t.slice(Math.max(0, i - before), i + after).replace(/\s+/g, " "))); i = t.indexOf(key, i + after); }
     return out;
   };
-  out.snippets.isLogin = around(login, "isLogin.do");
+  out.snippets.isLogin = around(login, "isLogin.do", 100, 1600);
+  out.snippets.useLoginPage = around(login, "useLoginPage", 300, 600);
+  out.snippets.afterLogin = around(login, "this.afterLogin = function", 50, 900);
+  out.snippets.secondAuth = around(login, "this.secondAuthProc = function", 50, 900);
+  out.snippets.links = [...new Set([...login.matchAll(/[^\n;]{0,80}(?:sso\.kookmin|\.jsp|location\.|window\.open|SAML|RelayState|portal\.kookmin)[^\n;]{0,120}/g)].map((m) => maskText(m[0].replace(/\s+/g, " "))))].slice(0, 25);
+  const ph = await get("portal.html");
+  out.snippets.portalHtml = [...new Set([...ph.matchAll(/[^\n;]{0,60}(?:sso|SSO|location|token|login)[^\n;]{0,120}/g)].map((m) => maskText(m[0].replace(/\s+/g, " "))))].slice(0, 15);
   out.snippets.sso_login = around(login, "sso_login.do");
   out.snippets.findMenu = around(comm, "findMenu.do", 300, 900);
   out.snippets.transaction = around(comm, "transaction = function", 100, 1800).concat(around(comm, "transaction : function", 100, 1800)).slice(0, 2);
@@ -419,6 +425,7 @@ export async function exploreKep4(wf: WebFlow, menuId = "M102948") {
     const r = await nxPost(wf, path, body).catch((e) => ({ status: 0, location: null, text: String(e) }));
     out.calls[name] = { status: r.status, location: r.location?.replace(/[?].*$/, ""), ...nxShape(r.text, /^(isLogin|useLoginPage|msg|menuId|menuNm|pgmId|pgmNm|.*[Pp]ath.*|.*[Uu]rl.*|.*[Pp]gm.*|.*[Ff]orm.*|.*[Ss]crn.*)$/) };
     if (name === "findMenu") out._menuXml = r.text;
+    if (name === "sso_login") out.calls[name].raw = maskText(r.text.replace(/\s+/g, " ")).replace(/([A-Za-z0-9+\/=_%-]{40,})/g, "[긴값]").slice(0, 400);
   }
   // 메뉴가 가리키는 화면 파일 열기
   const mx: string = out._menuXml || ""; delete out._menuXml;
