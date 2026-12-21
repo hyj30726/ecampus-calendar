@@ -65,6 +65,30 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(202, { ok: true });
     }
 
+    if (body.mode === "diag" && okAdmin) {
+      // eCampus 로그인 화면 구조 확인용 (계정 정보 없이 공개 페이지만 읽어요)
+      const out: any = {};
+      for (const path of ["/login/index.php", "/"]) {
+        try {
+          const r = await fetch(`${c.base}${path}`, { redirect: "manual", headers: { "user-agent": "Mozilla/5.0 (iPhone)" } });
+          const html = await r.text();
+          const forms = [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].map((m) => ({
+            attrs: m[1].replace(/\s+/g, " ").trim().slice(0, 300),
+            inputs: [...m[2].matchAll(/<input\b([^>]*)>/gi)].map((i) => {
+              const a = i[1];
+              const g = (k: string) => (new RegExp(`${k}\\s*=\\s*["']([^"']*)["']`, "i").exec(a) || [])[1];
+              return { name: g("name"), type: g("type"), id: g("id"), value: (g("value") || "").slice(0, 40) };
+            }),
+          }));
+          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1])
+            .filter((t) => /login|sso|portal|submit|action|chk|separate|별도/i.test(t)).map((t) => t.replace(/\s+/g, " ").slice(0, 1500));
+          const srcs = [...html.matchAll(/<script\b[^>]*src=["']([^"']+)["']/gi)].map((m) => m[1]).filter((u) => !/jquery|moodle|yui|require/i.test(u));
+          out[path] = { status: r.status, location: r.headers.get("location"), forms, scripts: scripts.slice(0, 6), srcs: srcs.slice(0, 10) };
+        } catch (e) { out[path] = { error: String(e) }; }
+      }
+      return json(200, out);
+    }
+
     if (body.mode === "programs") {
       const cur = (await db.shared("programs")) || { updated: 0, items: [], ids: [] };
       if (nowTs() - (cur.updated || 0) < 25 * 60 && !body.force) return json(200, { ok: true, skipped: true, count: cur.items.length });
