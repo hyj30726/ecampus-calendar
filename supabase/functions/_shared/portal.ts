@@ -329,14 +329,15 @@ export async function exploreKep2(wf: WebFlow) {
 export async function exploreKep3(wf: WebFlow) {
   const base = "https://kep.kookmin.ac.kr/nx/";
   const out: any = { services: {}, files: {}, tx: [], urls: [], menu: [], grade: [] };
-  const td = (await wf.go(base + "typedefinition.xml.js").catch(() => ({ html: "" } as any))).html || "";
+  const td = (await wf.go(base + "environment.xml.js").catch(() => ({ html: "" } as any))).html || "";
   for (const m of td.matchAll(/_addService\(\s*["']([^"']+)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']/g)) out.services[m[1]] = `${m[2]} ${m[3]}`;
+  out.envHints = [...new Set([...td.matchAll(/[^\n;]{0,40}(?:_addService|_addVariable|services|Variable|prefix)[^\n;]{0,120}/g)].map((m) => maskText(m[0].replace(/\s+/g, " ").trim()).slice(0, 200)))].slice(0, 40);
   if (!Object.keys(out.services).length) out.tdSample = maskText(td.replace(/\s+/g, " ").slice(0, 1500));
   const resolve = (ref: string) => {
     const m = /^(\w+)::(.+)$/.exec(ref);
     if (!m) return ref;
     const svc = out.services[m[1]] || "";
-    const url = svc.split(" ").find((x: string) => x.includes("/") || x.startsWith(".")) || `./${m[1]}/`;
+    const url = svc.split(" ").find((x: string) => x.includes("/") || x.startsWith(".")) || (m[1] === "COM_FRAME" ? "./contents/com/frame/" : `./${m[1]}/`);
     return url + m[2];
   };
   const queue = ["COM_FRAME::loginFrame.xfdl", "COM_FRAME::topFrame.xfdl", "COM_FRAME::portalTabFrame.xfdl"];
