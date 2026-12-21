@@ -92,6 +92,15 @@ create table public.app_settings (
 );
 alter table public.app_settings enable row level security;
 
+-- ── 앱(Data API) 접근 권한: 프로젝트에서 '새 테이블 자동 공개'가 꺼져 있어도 동작하게 직접 부여 ──
+-- 실제로 무엇을 읽고 쓸 수 있는지는 위의 행 단위 보안(RLS) 정책이 정해요.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.events to authenticated;
+grant select on public.ecampus_links, public.user_data, public.shared to authenticated;
+grant all on all tables in schema public to service_role;
+revoke all on public.ecampus_tokens, public.user_state, public.app_settings from anon, authenticated;
+
 -- ── 새 사용자 → 프로필 자동 생성 ──
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
