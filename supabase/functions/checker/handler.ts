@@ -123,20 +123,6 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
-    if (body.mode === "diag_view" && okAdmin) {
-      // 학교 공지 상세 페이지에서 본문이 들어 있는 영역 찾기 (공개 페이지)
-      const items = (((await db.shared("programs")) || {}).items || []).slice(0, 2);
-      const out: any[] = [];
-      for (const it of items) {
-        const html = await (await fetch(it.url, { headers: { "user-agent": "Mozilla/5.0" } })).text();
-        const classes = [...new Set([...html.matchAll(/class=["']([^"']*(?:view|cont|board|article|detail|file|attach)[^"']*)["']/gi)].map((m) => m[1]))].slice(0, 30);
-        const i = html.indexOf(it.title.slice(0, 12));
-        out.push({ title: it.title, storedBody: (it.body || "").slice(0, 600), classes,
-          around: html.slice(Math.max(0, i - 300), i + 2500).replace(/\s+/g, " ") });
-      }
-      return json(200, out);
-    }
-
     if (body.mode === "diag_ntfy" && okAdmin) {
       // 무작위 테스트 토픽으로 보내고 다시 읽어 와서 서버→ntfy 경로가 되는지 확인
       const topic = "kmu-diag-" + crypto.randomUUID().slice(0, 12);

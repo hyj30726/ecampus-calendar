@@ -6,3 +6,6 @@ verify_jwt = false   # pg_cron이 비밀 헤더(x-cron-secret)로 호출해요. 
 
 [functions.api]
 verify_jwt = true    # 로그인한 사용자만
+
+[functions.ics]
+verify_jwt = false

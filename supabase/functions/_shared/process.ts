@@ -1,9 +1,10 @@
 // 사용자 한 명 확인·알림 + 아침 브리핑
 import {
   applyEndTs, Cfg, collectUser, hm, isoKstToTs, judge, kstParts, kstTs, Notifier, nowTs, sha, Summarizer,
-  TokenInvalid, unseal,
+  TokenInvalid, tsToIsoKst, unseal,
 } from "./core.ts";
-import type { Db } from "./db.ts";
+import { type Db, vapid } from "./db.ts";
+import { fetchCalendar } from "./extcal.ts";
 
 const DEFAULT_SETTINGS = { brief: true, program_alert: "eligible", show_grade: false, lecture_alert: true, assign_alert: true };
 const gsig = (g: any) => sha(`${g.id}|${g.grade}|${g.percent}`, 20);
@@ -15,10 +16,12 @@ export async function processUser(db: Db, c: Cfg, sm: Summarizer, uid: string, p
   const doc = u.doc || {};
   const st = { ...DEFAULT_SETTINGS, ...(doc.settings || {}) };
   const prof = doc.profile || null;
-  const nt = new Notifier(c, u.topic);
+  const vk = u.subs?.length ? await vapid(db, c.appUrl || "mailto:push@example.com").catch(() => null) : null;
+  const nt = new Notifier(c, u.topic, { subs: u.subs || [], vapid: vk, gone: (e) => db.delSub(e) });
   const now = nowTs();
   const ustate = await db.state(uid);
   let data = await db.data(uid);
+  const prevExt = data.ext || [], prevExtStatus = data.ext_status;
 
   if (brief) {
     if (st.brief) await sendBrief(nt, doc, data, programs, u.events, ustate);
@@ -95,6 +98,22 @@ export async function processUser(db: Db, c: Cfg, sm: Summarizer, uid: string, p
   data.updated = now;
   data.ecampus = status;
 
+  // ── 개인 캘린더 (iCloud·구글 공유 주소) : 30분마다 또는 주소가 바뀌면
+  const cals = (Array.isArray(doc.cals) ? doc.cals : []).filter((x: any) => x && typeof x.url === "string").slice(0, 3);
+  if (cals.length) {
+    const sig = await sha(cals.map((x: any) => x.url).join("|"));
+    if (ustate.ext_sig !== sig || now - (ustate.ext_at || 0) > 1800) {
+      const res = await Promise.all(cals.map((x: any, i: number) =>
+        fetchCalendar(x.url, now - 40 * 86400, now + 200 * 86400)
+          .then((evs) => ({ i, ok: true, evs, msg: "" }))
+          .catch((e) => ({ i, ok: false, evs: [] as any[], msg: String(e?.message || e).slice(0, 80) }))));
+      const sameSig = ustate.ext_sig === sig;
+      data.ext = res.flatMap((r) => r.ok ? r.evs.map((e: any) => ({ ...e, c: r.i })) : sameSig ? prevExt.filter((e: any) => e.c === r.i) : []).slice(0, 1500);
+      data.ext_status = res.map((r) => r.ok ? `ok:${r.evs.length}` : r.msg);
+      ustate.ext_sig = sig; ustate.ext_at = now;
+    } else { data.ext = prevExt; data.ext_status = prevExtStatus; }
+  } else { delete data.ext; delete data.ext_status; delete ustate.ext_sig; }
+
   // ── 학교 프로그램 (내 조건 기준)
   const seenP = new Set<string>(ustate.programs || []);
   if (ustate.init_programs) {
@@ -128,6 +147,17 @@ export async function processUser(db: Db, c: Cfg, sm: Summarizer, uid: string, p
   }
   ustate.ev_sent = Object.fromEntries(Object.entries(sent).filter(([, v]) => v > now - 14 * 86400));
 
+  // ── 아침 브리핑: 사용자가 정한 시각(기본 08:00)부터 1시간 안에 하루 한 번
+  if (st.brief) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(st.brief_time || "08:00")) || [, "8", "0"];
+    const kp = kstParts(now), today = `${kp.y}-${kp.m}-${kp.d}`;
+    const cur = kp.h * 60 + kp.mi, at = +m[1]! * 60 + +m[2]!;
+    if (ustate.brief_day !== today && cur >= at && cur < at + 60) {
+      ustate.brief_day = today;
+      await sendBrief(nt, doc, data, programs, u.events, ustate);
+    }
+  }
+
   await db.putData(uid, data);
   await db.putState(uid, ustate);
   return `${status} push=${nt.sent}`;
@@ -140,6 +170,10 @@ export async function sendBrief(nt: Notifier, doc: any, data: any, programs: any
   for (const a of data.assignments || []) if (a.due >= t0 && a.due < t1 && a.status !== "submitted") today.push(`📝 ${hm(a.due)} ${a.title} (${a.course})`);
   for (const l of data.lectures || []) if (l.close >= t0 && l.close < t1 && !l.done) today.push(`🎬 ${hm(l.close)} ${l.title} 시청 마감`);
   for (const d of data.deadlines || []) if (d.ts >= t0 && d.ts < t1) today.push(`⏰ ${hm(d.ts)} ${d.title}`);
+  const todayStr = tsToIsoKst(t0).slice(0, 10);
+  for (const x of data.ext || []) {
+    if (x.d ? (x.s <= todayStr && todayStr < (x.e > x.s ? x.e : x.s + "~")) : (x.s >= t0 && x.s < t1)) today.push(`📅 ${x.d ? "" : hm(x.s) + " "}${x.t}`);
+  }
   for (const ev of events) {
     const s = evStart(ev);
     if (s && s >= t0 && s < t1 && !ev.done) today.push(`🗓 ${ev.start.length > 10 ? hm(s) + " " : ""}${ev.title}`);

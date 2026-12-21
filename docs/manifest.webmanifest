@@ -1,6 +1,6 @@
 {
-  "name": "이캠 캘린더",
-  "short_name": "이캠 캘린더",
+  "name": "e-캠린더",
+  "short_name": "e-캠린더",
   "description": "국민대 eCampus 공지·성적·마감 캘린더",
   "start_url": "./",
   "scope": "./",

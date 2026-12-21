@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>이캠 캘린더</title>
+<title>e-캠린더</title>
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="이캠 캘린더">
+<meta name="apple-mobile-web-app-title" content="e-캠린더">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -144,6 +144,51 @@ nav.tabs .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--c-due
 .checks li{display:flex;gap:10px;padding:6px 0;font-size:14.5px;line-height:1.45}
 .checks .i{flex:none;width:20px;text-align:center;font-weight:800}
 .cautions li{color:var(--ink2);font-size:14.5px;line-height:1.5;padding:3px 0}
+.rich{font-size:15px;line-height:1.7;color:var(--ink2);word-break:keep-all;overflow-wrap:anywhere}
+.rich p,.rich div{margin:0 0 .35em}.rich p:empty{display:none}
+.rich img{display:block;max-width:100%;height:auto;border-radius:10px;margin:10px 0;background:var(--soft)}
+.rich h1,.rich h2,.rich h3,.rich h4,.rich h5,.rich h6{font-size:15.5px;font-weight:700;color:var(--ink);margin:16px 0 6px}
+.rich ul,.rich ol{padding-left:20px;margin:6px 0}.rich li{margin:2px 0}
+.rich a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.rich .tbl{overflow-x:auto;margin:10px 0;-webkit-overflow-scrolling:touch}
+.rich table{border-collapse:collapse;font-size:13px;min-width:100%}
+.rich td,.rich th{border:1px solid var(--line);padding:6px 8px;vertical-align:top;text-align:left}
+.rich th{background:var(--soft);font-weight:600}
+.rich .noimg{display:inline-block;font-size:13px;color:var(--sub);background:var(--soft);padding:6px 10px;border-radius:8px;margin:4px 0}
+.richbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+#splash{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity .35s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash img{width:84px;height:84px;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.08);animation:spPop .6s cubic-bezier(.2,1.4,.4,1) both}
+#splash .sp-name{margin-top:16px;font-size:24px;font-weight:800;letter-spacing:-.03em;color:var(--ink);animation:spUp .5s .15s ease both}
+#splash .sp-sub{margin-top:4px;font-size:13px;color:var(--sub);animation:spUp .5s .25s ease both}
+#splash .sp-tap{position:absolute;bottom:calc(60px + env(safe-area-inset-bottom));font-size:14px;color:var(--sub);animation:spBlink 1.6s ease-in-out infinite}
+@keyframes spPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes spUp{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+@keyframes spBlink{0%,100%{opacity:.35}50%{opacity:1}}
+.gsum{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.gpa{font-size:30px;font-weight:800;letter-spacing:-.03em}.gpa span{font-size:14px;color:var(--sub);font-weight:500;letter-spacing:0}
+.gcard{border:1px solid var(--line);border-radius:16px;margin-top:10px;background:#fff;overflow:hidden}
+.ghead{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left}
+.gname{flex:1;font-weight:700;font-size:15.5px;min-width:0}.gname small{display:block;font-weight:400;font-size:12.5px;color:var(--sub);margin-top:2px}
+.newdot{color:var(--accent);font-weight:600}
+.glet{min-width:40px;text-align:center;font-weight:800;font-size:17px;padding:5px 8px;border-radius:10px;background:var(--ink);color:#fff}
+.glet.none{background:var(--soft);color:var(--sub)}
+.chev{color:var(--sub);font-size:12px;width:12px}
+.gbody{display:none;padding:2px 16px 14px;border-top:1px solid var(--line)}.gcard.open .gbody{display:block}
+.frow{display:grid;grid-template-columns:minmax(64px,1fr) auto minmax(52px,auto);gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.frow:last-child{border-bottom:0}
+.fi{color:var(--ink2);overflow-wrap:anywhere}.ff{font-variant-numeric:tabular-nums;color:var(--ink2);text-align:right;font-size:13.5px}
+.fr{text-align:right;font-variant-numeric:tabular-nums;min-width:52px}.op{color:var(--sub);margin:0 4px}
+.ftot{margin-top:6px;border-top:1.5px solid var(--ink);padding-top:2px}.ftot .frow{border-bottom:0;padding:7px 0}
+.dots i.ring{background:transparent!important;border:1.5px solid var(--ink);box-sizing:border-box}
+.extcard{background:var(--soft);border-style:dashed}.extcard .title{font-weight:600}
+.ring-l{display:inline-flex;align-items:center;gap:5px}.ring-l::before{content:"";width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink)}
+.legend{display:flex;gap:12px;justify-content:center;font-size:11.5px;color:var(--sub);margin:6px 0 2px}
+.legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.calrow{display:flex;align-items:center;gap:10px;padding:12px 2px;border-top:1px solid var(--line)}.calrow:first-child{border-top:0}
+.calrow .nm{flex:1;min-width:0}.calrow small{display:block;color:var(--sub);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timein{font:inherit;font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.pushstate{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:4px 0 10px}
 .orig{white-space:pre-wrap;line-height:1.7;font-size:14.5px;color:var(--ink2);background:var(--soft);border-radius:14px;padding:16px;max-height:none}
 .linkbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:650;margin-top:8px;text-decoration:none;color:var(--ink)}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}
@@ -291,6 +336,7 @@ nav.tabs .bd{background:var(--urgent)}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><img src="icon-192.png" alt=""><div class="sp-name">e-캠린더</div><div class="sp-sub">과제 · 공지 · 장학을 한 곳에서</div><div class="sp-tap" hidden>화면을 눌러 시작</div></div>
 
 <!-- 로그인 / 회원가입 -->
 <section id="auth" class="full hidden"></section>
@@ -333,7 +379,7 @@ nav.tabs .bd{background:var(--urgent)}
       <div class="cal">
         <div class="dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
         <div class="grid" id="grid"></div>
-        <div class="legend"><span><i style="background:var(--ink)"></i>내 일정</span><span><i style="background:var(--accent)"></i>학교 일정 (과제·강의·공지·신청마감)</span></div>
+        <div class="legend" id="calLegend"></div>
       </div>
       <div class="sec"><h3 id="dayTitle"></h3><button class="more linkish" data-act="addev">+ 일정</button></div>
       <div id="dayList"></div>
@@ -443,7 +489,7 @@ let pendingEmail = "";
 function authScreen(mode, msg){
   show("auth");
   const A = $("#auth");
-  const head = (t, sub) => `<div class="spacer" style="flex:.35"></div><div class="eyebrow">Kookmin eCampus</div><div class="big">${t}</div><p class="lead">${sub}</p>`;
+  const head = (t, sub) => `<div class="spacer" style="flex:.35"></div><div class="eyebrow">e-캠린더 · Kookmin eCampus</div><div class="big">${t}</div><p class="lead">${sub}</p>`;
   if(mode==="login") A.innerHTML = head("과제, 공지, 장학까지<br>한 곳에서.", "이메일로 로그인하세요.") + `
     <div class="stack"><input id="aEmail" class="field" type="email" placeholder="이메일" autocomplete="username" value="${esc(pendingEmail)}"><input id="aPw" class="field" type="password" placeholder="비밀번호" autocomplete="current-password"></div>
     <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
@@ -536,12 +582,74 @@ function onboardNotify(){
   const topic = ME.topic;
   $("#onboard").innerHTML = `<div class="progress"><i style="width:100%"></i></div>
     <div class="eyebrow">3 / 3 · 알림</div><div class="q" style="margin-top:10px">휴대폰 알림을 켜요</div>
-    <p class="lead">무료 앱 <b>ntfy</b>를 설치하고, 아래 내 알림 주소를 구독하면 과제 마감·성적·장학 알림이 와요.</p>
-    ${notifyHowTo(topic)}
+    <p class="lead">과제 마감·성적·장학 알림을 이 휴대폰으로 바로 보내 드려요. 따로 앱을 설치할 필요 없어요.</p>
+    ${pushBlock()}
     <div class="spacer"></div>
-    <div class="survey-nav"><button class="btn ghost" id="nTest">테스트</button><button class="btn" id="nDone">시작하기</button></div>`;
-  $("#nTest").onclick = ()=> fn("test_push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
+    <div class="survey-nav"><button class="btn ghost" data-act="testpush">테스트</button><button class="btn" id="nDone">시작하기</button></div>`;
+  refreshPush();
   $("#nDone").onclick = ()=>{ ls.set("onboarded:"+uid(), 1); show("app"); ui.tab="home"; render() };
+}
+/* ═════════ 앱 알림 (웹 푸시) ═════════ */
+const PUSH = {
+  ios(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1) },
+  standalone(){ return matchMedia("(display-mode: standalone)").matches || navigator.standalone===true },
+  supported(){ return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window },
+  async current(){ if(!this.supported()) return null; try{ const r = await Promise.race([navigator.serviceWorker.ready, new Promise((_,j)=>setTimeout(()=>j(new Error("sw")), 3000))]); return await r.pushManager.getSubscription() }catch(e){ return null } },
+  async enable(){
+    if(!this.supported()) throw new Error(this.ios() && !this.standalone() ? "아이폰은 Safari 공유 버튼 → '홈 화면에 추가'로 설치한 다음, 홈 화면의 e-캠린더에서 켜 주세요." : "이 브라우저는 알림을 지원하지 않아요.");
+    const perm = await Notification.requestPermission();   // 버튼을 누른 직후에 바로 물어봐야 해요 (iOS)
+    if(perm!=="granted") throw new Error("알림이 꺼져 있어요. 설정 → 알림 → e-캠린더에서 허용해 주세요.");
+    const [reg, k] = await Promise.all([navigator.serviceWorker.ready, fn("push_key")]);
+    const key = b64uToU8(k.key);
+    let sub = await reg.pushManager.getSubscription();
+    if(sub){ const old = sub.options?.applicationServerKey; if(old && !eqBytes(new Uint8Array(old), key)){ await sub.unsubscribe(); sub = null } }
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:key});
+    await fn("push_sub", {sub: sub.toJSON()});
+    return sub;
+  },
+  async disable(){ const s = await this.current(); if(s){ await fn("push_unsub", {endpoint:s.endpoint}).catch(()=>{}); await s.unsubscribe().catch(()=>{}) } },
+};
+function b64uToU8(s){ const t = s.replace(/-/g,"+").replace(/_/g,"/"); return Uint8Array.from(atob(t+"=".repeat((4-t.length%4)%4)), c=>c.charCodeAt(0)) }
+function eqBytes(a,b){ return a.length===b.length && a.every((x,i)=>x===b[i]) }
+function pushBlock(){
+  return `<div id="pushBox"><div class="pushstate"><span class="status-dot" style="background:var(--sub)"></span><span>확인 중…</span></div></div>`;
+}
+async function refreshPush(){
+  const box = $("#pushBox"); if(!box) return;
+  const sub = await PUSH.current(), on = !!sub && Notification.permission==="granted";
+  const needInstall = PUSH.ios() && !PUSH.standalone();
+  box.innerHTML = `<div class="pushstate"><span class="status-dot" style="background:${on?"var(--ok)":"#c4c4cc"}"></span><span>${on?"이 기기에서 알림이 켜져 있어요":"이 기기에서 알림이 꺼져 있어요"}</span></div>`
+    + (needInstall ? `<div class="need bad">아이폰은 <b>홈 화면에 추가한 앱</b>에서만 알림을 받을 수 있어요. Safari 아래쪽 공유 버튼 → <b>홈 화면에 추가</b> → 홈 화면의 e-캠린더를 열고 여기서 켜 주세요.</div>`
+      : on ? `<button class="linkbtn" data-act="pushoff"><span>이 기기 알림 끄기</span><span class="muted">→</span></button>`
+           : `<button class="btn" data-act="pushon" style="width:100%">🔔 이 기기에서 알림 켜기</button>`);
+}
+async function testPush(){
+  try{
+    const r = await fn("test_push");
+    if(r.delivered>0) toast("테스트 알림을 보냈어요");
+    else if(!r.devices) toast("먼저 이 기기에서 알림을 켜 주세요");
+    else toast("알림을 보내지 못했어요 ("+(r.results||[]).join(", ")+")");
+  }catch(e){ toast(e.message) }
+}
+/* ═════════ 내 캘린더 · 구독 주소 ═════════ */
+function renderCals(){
+  const box = $("#calList"); if(!box) return;
+  const cals = doc().cals || [], st = D().ext_status || [];
+  box.innerHTML = cals.map((c,i)=>{ const s0 = st[i], ok = s0?.startsWith("ok:");
+    return `<div class="calrow"><span class="ring-l"></span><span class="nm"><input class="field" data-calname="${i}" value="${esc(c.name||"")}" placeholder="이름 (예: 아이폰)" style="padding:6px 10px;font-size:14px"><small>${s0 ? (ok ? `✓ 일정 ${s0.slice(3)}개 가져옴` : `⚠ ${esc(s0)}`) : "다음 확인 때 가져와요 (최대 5분)"}</small></span><button class="linkish danger" data-act="caldel" data-i="${i}">삭제</button></div>` }).join("");
+}
+async function loadFeed(){
+  const box = $("#feedBox"); if(!box) return;
+  try{
+    const {key} = await fn("feed");
+    const https = `${CFG.url.replace(/\/$/,"")}/functions/v1/ics?k=${key}&forceFunctionRegion=ap-northeast-2`, webcal = https.replace(/^https:/, "webcal:");
+    box.innerHTML = `<a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(webcal)}">📅 아이폰 캘린더에 구독하기</a>
+      <ol class="steps" style="margin-top:10px"><li><span>위 버튼 → '구독' 누르기 (안 되면 아래 주소를 복사해 설정 → 캘린더 → 계정 → 계정 추가 → 기타 → <b>구독 캘린더 추가</b>)</span></li>
+      <li><span>홈 화면 길게 누르기 → <b>+</b> → <b>캘린더</b> 위젯 추가</span></li></ol>
+      <div class="topicbox" style="font-size:12px">${esc(https)}</div>
+      <div class="row" style="margin-top:8px"><button class="linkish" data-act="feedcopy" data-u="${esc(https)}">주소 복사</button><span class="muted">·</span><button class="linkish" data-act="feedreset">주소 새로 만들기</button></div>
+      <p class="note">구글 캘린더: PC에서 다른 캘린더 + → URL로 추가에 위 주소를 넣으면 돼요. 주소를 아는 사람은 일정을 볼 수 있으니 공유하지 마세요.</p>`;
+  }catch(e){ box.innerHTML = `<p class="err">${esc(e.message)}</p>` }
 }
 function notifyHowTo(topic){
   return `<ol class="steps" style="margin-top:6px">
@@ -631,6 +739,12 @@ function allEvents(){
   (d.notices||[]).forEach(n=>ev.push({kind:"notice", c:S, ts:n.ts, ref:n}));
   (d.grades||[]).filter(g=>g.graded && g.ts && !g.total).forEach(g=>ev.push({kind:"grade", c:S, ts:g.ts, ref:g}));
   (ME?.programs||[]).forEach(p=>{ const j = judge(p); if(j.end && (marks().saved[p.id] || (j.level!=="no" && interests.includes(p.category)))) ev.push({kind:"prog", c:S, ts:j.end, ref:p}) });
+  // 개인 캘린더 (iCloud·구글): 빈 동그라미로 구분
+  if(doc().settings?.ext_show !== false) (d.ext||[]).forEach(x=>{
+    if(x.d){ const s0 = new Date(x.s+"T00:00"), e0 = new Date((x.e>x.s?x.e:x.s)+"T00:00"); let n = 0;
+      for(const t = new Date(s0); (t<e0 || n===0) && n<31; t.setDate(t.getDate()+1), n++) ev.push({kind:"ext", ts:t.getTime()/1000, ref:x, allDay:true}) }
+    else ev.push({kind:"ext", ts:x.s, ref:x});
+  });
   return ev;
 }
 
@@ -679,7 +793,14 @@ function cardSimple(e){
       <div class="title">${esc(e.kind==="grade"?r.item:r.title)}</div><div class="meta" style="margin-top:4px">${fmt(e.ts)}</div></div>
     <div class="side">${right}</div></button>`;
 }
-function cardOf(e){ return {assign:cardAssign, lecture:cardLecture, mine:cardMine, prog:cardProg}[e.kind]?.(e.ref) ?? cardSimple(e) }
+function cardExt(e){
+  const x = e.ref, cal = (doc().cals||[])[x.c]?.name || "내 캘린더";
+  const when = e.allDay ? "종일" : `${hhmm(x.s)}${x.e>x.s?" – "+hhmm(x.e):""}`;
+  return `<div class="card extcard"><div class="b"><div class="meta"><span class="type ring-l">${esc(cal)}</span></div>
+    <div class="title">${esc(x.t)}</div><div class="meta" style="margin-top:4px">${when}</div></div></div>`;
+}
+function hhmm(ts){ const t = new Date(ts*1000); return `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}` }
+function cardOf(e){ return e.kind==="ext" ? cardExt(e) : ({assign:cardAssign, lecture:cardLecture, mine:cardMine, prog:cardProg}[e.kind]?.(e.ref) ?? cardSimple(e)) }
 
 /* ═════════ 렌더 ═════════ */
 function render(){
@@ -716,13 +837,15 @@ function render(){
   for(let i=0;i<weeks*7;i++){
     const dd = new Date(start); dd.setDate(start.getDate()+i);
     const k = ymd(dd), list = byDay[k]||[];
-    const dots = [...new Map(list.map(e=>[e.kind==="mine"?"mine":"school", e])).values()];
-    g += `<button class="day ${dd.getMonth()!==view.getMonth()?"out":""} ${dd.getDay()===0?"sun":""} ${k===today?"today":""} ${k===selected?"sel":""}" data-d="${k}"><span class="n">${dd.getDate()}</span><span class="dots">${dots.map(e=>`<i class="${e.cls||""}" style="background:${e.c}"></i>`).join("")}</span></button>`;
+    const grp = e=>e.kind==="mine"?"mine":e.kind==="ext"?"ext":"school";
+    const dots = ["mine","school","ext"].map(k=>list.find(e=>grp(e)===k)).filter(Boolean);
+    g += `<button class="day ${dd.getMonth()!==view.getMonth()?"out":""} ${dd.getDay()===0?"sun":""} ${k===today?"today":""} ${k===selected?"sel":""}" data-d="${k}"><span class="n">${dd.getDate()}</span><span class="dots">${dots.map(e=>e.kind==="ext"?`<i class="ring"></i>`:`<i class="${e.cls||""}" style="background:${e.c}"></i>`).join("")}</span></button>`;
   }
   $("#grid").innerHTML = g;
+  $("#calLegend").innerHTML = `<span><i style="background:var(--ink)"></i>내 일정</span><span><i style="background:var(--accent)"></i>학교 (과제·강의·공지·마감)</span>${(d.ext||[]).length?`<span><i class="ring" style="border:1.5px solid var(--ink)"></i>내 캘린더</span>`:""}`;
   const sd = new Date(selected+"T00:00");
   $("#dayTitle").textContent = `${sd.getMonth()+1}월 ${sd.getDate()}일 ${W[sd.getDay()]}요일`;
-  $("#dayList").innerHTML = (byDay[selected]||[]).sort((a,b)=>(a.kind==="mine"?0:1)-(b.kind==="mine"?0:1) || a.ts-b.ts).map(cardOf).join("") || empty("일정이 없는 날이에요");
+  $("#dayList").innerHTML = (byDay[selected]||[]).sort((a,b)=>({mine:0,ext:1}[a.kind]??2)-({mine:0,ext:1}[b.kind]??2) || (a.allDay?-1:0)-(b.allDay?-1:0) || a.ts-b.ts).map(cardOf).join("") || empty("일정이 없는 날이에요");
   const week = [
     ...(ME.events||[]).filter(e=>!e.done && evTs(e)>=now-3600 && evTs(e)<now+7*86400).map(e=>({ts:evTs(e), h:cardMine(e)})),
     ...(d.assignments||[]).filter(a=>a.due>now && a.due<now+7*86400 && a.status!=="submitted").map(a=>({ts:a.due, h:cardAssign(a)})),
@@ -799,12 +922,59 @@ function courseGroups(){
   const by = {}; (D().grades||[]).forEach(g=>{ (by[g.courseid] ||= {id:g.courseid, name:g.course, items:[], total:null}); g.total ? by[g.courseid].total = g : by[g.courseid].items.push(g) });
   return Object.values(by);
 }
+const LETTERS = [[95,"A+",4.5],[90,"A",4.0],[85,"B+",3.5],[80,"B",3.0],[75,"C+",2.5],[70,"C",2.0],[65,"D+",1.5],[60,"D",1.0],[0,"F",0]];
+const letterOf = sc => LETTERS.find(([min])=>sc>=min);
+const nf = (x, d=2) => (+x.toFixed(d)).toLocaleString("ko-KR", {maximumFractionDigits:d});
+function courseCredit(name){
+  const c = (doc().grad?.courses||[]).find(x=>x.name===name);
+  return c && +c.credit ? +c.credit : 3;
+}
+function gradeEstimate(c){
+  const r = calcCourse(c), rows = [];
+  let sum = 0, wDone = 0, noW = false;
+  for(const g of r.items){
+    const w = r.w(g), hasScore = g.graded && g.raw!=null && g.max;
+    const ratio = hasScore ? (g.raw-(g.min||0))/(g.max-(g.min||0)) : null;
+    if(w==null) noW = true;
+    if(hasScore && w!=null){ sum += ratio*w*100; wDone += w }
+    rows.push({g, w, ratio, hasScore, pts: hasScore && w!=null ? ratio*w*100 : null});
+  }
+  return {rows, sum, wDone, score: wDone ? sum/(wDone*100)*100 : null, noW, r};
+}
 function studyGrades(){
   const groups = courseGroups();
   if(!groups.length) return `<div style="margin-top:12px">${empty(ME.ecampus?"아직 등록된 성적이 없어요":"eCampus를 연결하면 성적이 보여요")}</div>`;
-  return groups.map(c=>`<div class="sec"><h3>${esc(c.name)}</h3>${c.total?.graded?`<span class="more">총점 ${esc(c.total.grade)}</span>`:""}</div>` +
-    c.items.filter(g=>g.graded).map(g=>cardSimple({kind:"grade",c:"var(--c-grade)",ts:g.ts||D().updated,ref:g})).join("") +
-    (c.items.some(g=>!g.graded)?`<p class="note" style="margin:0 4px 6px">미채점: ${c.items.filter(g=>!g.graded).map(g=>esc(g.item)).join(", ")}</p>`:"")).join("");
+  const open = (ui.gopen ||= {});
+  const ests = groups.map(c=>({c, e:gradeEstimate(c)}));
+  const withScore = ests.filter(x=>x.e.score!=null);
+  let gpaLine = "";
+  if(withScore.length){
+    let cr = 0, pt = 0;
+    withScore.forEach(x=>{ const k = courseCredit(x.c.name); cr += k; pt += k*letterOf(x.e.score)[2] });
+    gpaLine = `<div class="box gsum"><div><div class="muted" style="font-size:12.5px">이번 학기 예상 평점</div><div class="gpa">${(pt/cr).toFixed(2)}<span> / 4.5</span></div></div>
+      <div class="muted" style="font-size:12px;text-align:right;line-height:1.5">${withScore.length}과목 · ${cr}학점 기준<br>절대평가로 추정한 값이에요</div></div>`;
+  }
+  return gpaLine + ests.map(({c,e})=>{
+    const L = e.score!=null ? letterOf(e.score) : null, isOpen = !!open[c.id];
+    const reflect = e.wDone ? Math.round(e.wDone*100) : 0;
+    const head = `<button class="ghead" data-gopen="${c.id}">
+        <span class="gname">${esc(c.name)}<small>${e.score!=null ? `${nf(e.score,1)}점 · 반영 ${reflect}%` : e.noW ? "비중 정보 없음" : "아직 채점 전"}${c.items.some(g=>g.new)?' · <b class="newdot">새 성적</b>':""}</small></span>
+        <span class="glet ${L?"":"none"}">${L?L[1]:"–"}</span><span class="chev">${isOpen?"▴":"▾"}</span></button>`;
+    const body = e.rows.map(({g,w,ratio,hasScore,pts})=>{
+      const left = hasScore ? `${nf(g.raw)}<span class="op">/</span>${nf(g.max)}` : `<span class="muted">미채점</span>`;
+      const wpart = w!=null ? `<span class="op">×</span>${nf(w*100,1)}%` : `<span class="muted"> (비중 없음)</span>`;
+      const right = pts!=null ? `<b>${nf(pts)}</b>` : hasScore ? `<span class="muted">${nf(ratio*100,1)}%</span>` : `<span class="muted">–</span>`;
+      return `<div class="frow"><span class="fi">${esc(g.item)}</span><span class="ff">${left}${wpart}</span><span class="fr">${right}</span></div>`;
+    }).join("");
+    const parts = e.rows.filter(x=>x.pts!=null).map(x=>nf(x.pts));
+    const foot = e.score!=null ? `<div class="ftot">
+        <div class="frow"><span class="fi">합계</span><span class="ff">${parts.join(" + ")}</span><span class="fr"><b>${nf(e.sum)}</b></span></div>
+        ${reflect<100?`<div class="frow"><span class="fi">100점 환산</span><span class="ff">${nf(e.sum)} ÷ ${reflect} × 100</span><span class="fr"><b>${nf(e.score,1)}</b></span></div>`:""}
+        <div class="frow"><span class="fi">예상 학점</span><span class="ff muted">${L[0]}점 이상 → ${L[1]} (${L[2].toFixed(1)})</span><span class="fr"><b>${L[1]}</b></span></div></div>`
+      : `<p class="note" style="margin:8px 0 0">${e.noW?"비중이 없으면 학점을 계산할 수 없어요. '목표 학점' 탭에서 강의계획서의 비중(%)을 입력해 주세요.":"채점된 항목이 생기면 계산해 드려요."}</p>`;
+    return `<div class="gcard ${isOpen?"open":""}">${head}<div class="gbody">${body}${foot}
+      ${e.noW && e.score!=null?`<p class="note" style="margin:8px 0 0">비중이 없는 항목은 빠졌어요. '목표 학점' 탭에서 입력할 수 있어요.</p>`:""}</div></div>`;
+  }).join("") + `<p class="note" style="margin:10px 4px">학점은 95·90·85… 절대평가 기준으로 추정해요. 상대평가 과목은 실제와 다를 수 있어요.</p>`;
 }
 
 /* ═════════ 학업: 목표 학점 계산기 ═════════ */
@@ -926,8 +1096,37 @@ async function saveEvent(id){
 
 /* ═════════ 상세 시트 ═════════ */
 function sheet(html){ $("#sheetBody").innerHTML = html; $("#sheet").classList.remove("hidden"); $("#sheet .panel").scrollTop = 0 }
-function origBlock(text, label="원문 보기"){
-  return text ? `<div class="block"><button class="linkbtn" data-toggle="orig"><span>${label}</span><span class="muted">펼치기</span></button><div class="orig hidden" style="margin-top:8px">${esc(text)}</div></div>` : "";
+function origBlock(text, label="원문 보기", html=""){
+  const inner = html ? `<div class="rich richbox hidden" style="margin-top:8px">${richHtml(html)}</div>` : `<div class="orig hidden" style="margin-top:8px">${esc(text)}</div>`;
+  return (text||html) ? `<div class="block"><button class="linkbtn" data-toggle="orig"><span>${label}</span><span class="muted">펼치기</span></button>${inner}</div>` : "";
+}
+/* 공지 HTML을 안전하게 정리 (허용한 태그·속성만 남김) */
+const RICH_OK = new Set(["P","BR","DIV","SPAN","B","STRONG","I","EM","U","UL","OL","LI","TABLE","THEAD","TBODY","TR","TD","TH","H1","H2","H3","H4","H5","H6","IMG","A","BLOCKQUOTE","HR","FONT","SUP","SUB","CAPTION"]);
+function richHtml(html){
+  const d = new DOMParser().parseFromString("<div id=r>"+html+"</div>", "text/html"), root = d.getElementById("r");
+  if(!root) return "";
+  const ecHost = (()=>{ try{ return new URL(CFG.ecampus||"https://ecampus.kookmin.ac.kr").host }catch(e){ return "ecampus.kookmin.ac.kr" } })();
+  const walk = el => {
+    for(const c of [...el.children]){
+      if(!RICH_OK.has(c.tagName)){ if(/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|svg|SVG|MATH|TEMPLATE|NOSCRIPT|FORM|INPUT|BUTTON|TEXTAREA|SELECT|LINK|META)$/i.test(c.tagName)) c.remove(); else { walk(c); c.replaceWith(...c.childNodes) } continue }
+      const keep = {};
+      if(c.tagName==="A"){ const h = c.getAttribute("href")||""; if(/^https?:\/\//i.test(h)) keep.href = h }
+      if(c.tagName==="IMG"){ const sr = c.getAttribute("src")||""; if(/^https?:\/\//i.test(sr)) keep.src = sr }
+      for(const k of ["colspan","rowspan"]){ const v = c.getAttribute(k); if(v && /^\d{1,2}$/.test(v)) keep[k] = v }
+      for(const a of [...c.attributes]) c.removeAttribute(a.name);
+      for(const [k,v] of Object.entries(keep)) c.setAttribute(k, v);
+      if(c.tagName==="A"){ if(!keep.href){ walk(c); c.replaceWith(...c.childNodes); continue } c.setAttribute("target","_blank"); c.setAttribute("rel","noopener noreferrer") }
+      if(c.tagName==="IMG"){
+        let host = ""; try{ host = new URL(keep.src||"x:").host }catch(e){}
+        if(!keep.src || host===ecHost){ const n = d.createElement("span"); n.className="noimg"; n.textContent = "🖼 이미지 (원문에서 보기)"; c.replaceWith(n); continue }
+        c.setAttribute("loading","lazy"); c.setAttribute("referrerpolicy","no-referrer"); c.setAttribute("alt","");
+      }
+      walk(c);
+      if(c.tagName==="TABLE"){ const w = d.createElement("div"); w.className = "tbl"; c.replaceWith(w); w.appendChild(c) }
+    }
+  };
+  walk(root);
+  return root.innerHTML;
 }
 function openAssign(a){
   const gd = a.guide||{}, st = {new:"미제출", draft:"임시저장", submitted:"제출 완료", unknown:"상태 확인"}[a.status]||"상태 확인";
@@ -966,13 +1165,14 @@ function openProg(p){
   if(p.how?.length) h += `<div class="block"><h4>신청 방법</h4><ol class="steps">${p.how.map(s=>`<li><span>${esc(s)}</span></li>`).join("")}</ol></div>`;
   if(p.documents?.length) h += `<div class="block"><h4>제출 서류</h4><ul class="cautions" style="padding-left:18px;margin:0">${p.documents.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`;
   h += `<div class="actions"><button class="btn ghost" data-act="save" data-id="${p.id}">${M.saved[p.id]?"★ 관심 해제":"☆ 관심 등록"}</button><button class="btn ghost" data-act="applied" data-id="${p.id}">${M.applied[p.id]?"신청 완료 취소":"✓ 신청 완료"}</button></div>`;
-  h += origBlock(p.body, "공지 원문 보기") + `<a class="linkbtn" href="${esc(p.url)}" target="_blank" rel="noopener"><span>학교 홈페이지에서 열기</span><span class="muted">↗</span></a>`;
+  h += origBlock(p.body, "공지 원문 보기", p.html) + `<a class="linkbtn" href="${esc(p.url)}" target="_blank" rel="noopener"><span>학교 홈페이지에서 열기</span><span class="muted">↗</span></a>`;
   sheet(h);
 }
 function openSimple(kind, r){
   let h = `<div class="meta"><span>${{notice:"공지",grade:"성적",due:"마감"}[kind]} · ${esc(r.course)}</span></div><div class="sh-title">${esc(kind==="grade"?r.item:r.title)}</div><div class="meta">${r.ts?fmt(r.ts):""}${r.author?" · "+esc(r.author):""}</div>`;
   if(kind==="grade") h += `<div style="font-size:40px;font-weight:800;letter-spacing:-.04em;margin-top:18px">${esc(r.grade)}<span style="font-size:15px;color:var(--sub);font-weight:500;letter-spacing:0"> ${esc(r.range||"")} ${r.percent?"· "+esc(r.percent):""}</span></div>`;
-  if(r.body) h += `<div class="orig" style="margin-top:18px">${esc(r.body)}</div>`;
+  if(r.html) h += `<div class="rich" style="margin-top:18px">${richHtml(r.html)}</div>`;
+  else if(r.body) h += `<div class="orig" style="margin-top:18px">${esc(r.body)}</div>`;
   if(r.url) h += `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:22px" href="${esc(r.url)}" target="_blank" rel="noopener">이캠퍼스에서 열기</a>`;
   sheet(h);
 }
@@ -983,15 +1183,32 @@ function openMe(){
     <div class="block"><h4>eCampus</h4>${ec?`<div class="swrow"><span><span class="status-dot" style="background:${ec.status==="ok"?"var(--ok)":ec.status==="invalid"?"#e5484d":"var(--check)"}"></span>${esc(ec.fullname||ec.username)} <span class="muted">(${esc(ec.username)})</span><small>${ec.status==="invalid"?"연결이 끊겼어요. 다시 연결해 주세요.":"연결됨"}</small></span><button class="linkish" data-act="link">다시 연결</button></div><button class="linkbtn" data-act="unlink"><span class="danger">eCampus 연결 해제</span><span class="muted">→</span></button>`:`<button class="linkbtn" data-act="link"><span>eCampus 연결하기</span><span class="muted">→</span></button>`}</div>
     <div class="block"><h4>나의 학적·관심 정보</h4><button class="linkbtn" data-act="survey"><span>${profile()?`${profile().grade||"-"}학년 · ${esc(profile().major||"학과 미입력")}`:"내 정보 입력하기"}</span><span class="muted">수정 →</span></button></div>
     <div class="block"><h4>알림</h4>
-      ${sw("brief","아침 브리핑","매일 오전 8시, 오늘 마감·일정 요약")}
+      ${sw("brief","아침 브리핑","오늘 마감·일정 요약을 정한 시각에")}
+      <div class="swrow" id="briefRow"><span>브리핑 시각<small>최대 5분 늦게 올 수 있어요</small></span><input type="time" class="timein" id="briefTime" step="300" value="${esc(s.brief_time||"08:00")}"></div>
       ${sw("assign_alert","과제 마감 알림","미제출 과제 24시간·3시간 전")}
       ${sw("lecture_alert","강의 출석 알림","안 들은 온라인 강의 마감 24시간·3시간 전")}
       ${sw("show_grade","성적 알림에 점수 표시","끄면 '성적이 등록됐어요'만 와요")}
       <div class="swrow"><span>새 프로그램 알림</span><span></span></div>
       <div class="chips" style="margin:0 0 6px" id="progAlert">${[["eligible","지원 가능한 것"],["interest","관심 분야 전부"],["off","끄기"]].map(([v,l])=>`<button class="chip ${s.program_alert===v?"on":""}" data-v="${v}">${l}</button>`).join("")}</div>
     </div>
-    <div class="block"><h4>알림 받는 곳 (ntfy)</h4>${notifyHowTo(ME.topic)}<button class="linkbtn" data-act="testpush"><span>테스트 알림 보내기</span><span class="muted">→</span></button></div>
+    <div class="block"><h4>알림 받기</h4>${pushBlock()}<button class="linkbtn" data-act="testpush"><span>테스트 알림 보내기</span><span class="muted">→</span></button>
+      <button class="linkbtn" data-toggle="orig"><span class="muted">다른 방법: ntfy 앱으로 받기</span><span class="muted">펼치기</span></button><div class="hidden">${notifyHowTo(ME.topic)}</div></div>
+    <div class="block"><h4>내 캘린더 가져오기</h4><p class="note" style="margin-top:0">아이폰(iCloud)·구글 캘린더 일정을 앱 달력에 <b>빈 동그라미</b>로 함께 보여 줘요. 30분마다 새로 읽어요.</p>
+      <div id="calList"></div>
+      <div class="row" style="gap:8px;margin-top:8px"><input class="field" id="calUrl" placeholder="iCal 공유 주소 (webcal:// 또는 https://)" style="flex:1;min-width:0"><button class="btn" data-act="caladd" style="width:auto;padding:0 16px">추가</button></div>
+      <div class="err" id="calErr"></div>
+      <button class="linkbtn" data-toggle="orig"><span class="muted">공유 주소는 어디서 찾나요?</span><span class="muted">펼치기</span></button><div class="hidden"><ol class="steps">
+        <li><span><b>아이폰</b>: 캘린더 앱 → 아래 '캘린더' → 가져올 캘린더 옆 ⓘ → <b>공개 캘린더</b> 켜기 → 링크 공유 → 복사</span></li>
+        <li><span><b>구글</b>: PC에서 calendar.google.com → 설정 → 캘린더 선택 → <b>iCal 형식의 비밀 주소</b> 복사</span></li></ol>
+        <p class="note">공개 캘린더 주소는 아는 사람이면 누구나 볼 수 있으니 다른 곳에 공유하지 마세요.</p></div>
+      ${(D().ext_status||[]).length||(doc().cals||[]).length?sw("ext_show","앱 달력에 표시","끄면 가져오기는 유지하고 숨겨요"):""}
+    </div>
+    <div class="block"><h4>위젯 · 아이폰 캘린더에 표시</h4><p class="note" style="margin-top:0">이 앱의 과제·강의 마감·내 일정을 아이폰 캘린더에 구독하면, 홈 화면 <b>캘린더 위젯</b>과 잠금화면에도 보여요.</p>
+      <div id="feedBox"><p class="muted">주소 불러오는 중…</p></div></div>
+    <div class="block"><h4>앱</h4><div class="swrow"><span>시작할 때 '띠링' 소리<small>무음 모드에서는 소리가 나지 않아요</small></span><button class="sw ${ls.get("chime",1)?"on":""}" data-act="chime" aria-label="시작 소리"></button></div></div>
     <div class="block"><button class="linkbtn" data-act="logout"><span>로그아웃</span><span class="muted">→</span></button><button class="linkbtn" data-act="withdraw"><span class="danger">회원 탈퇴 (모든 데이터 삭제)</span><span class="muted">→</span></button></div>`);
+  refreshPush(); renderCals(); loadFeed();
+  const bt = $("#briefTime"); if(bt) bt.onchange = ()=>{ if(/^\d{2}:\d{2}$/.test(bt.value)){ s.brief_time = bt.value; saveDoc({settings:s}); toast(`매일 ${bt.value}에 브리핑을 보낼게요`) } };
   $("#progAlert").onclick = e=>{ const b = e.target.closest(".chip"); if(!b) return; s.program_alert = b.dataset.v; $("#progAlert").querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b)); saveDoc({settings:s}) };
 }
 
@@ -1005,6 +1222,8 @@ document.addEventListener("click", async ev=>{
   const go = t.closest("[data-go]"); if(go){ ui.tab = go.dataset.go; if(go.dataset.tf2) ui.todoF = go.dataset.tf2; else if(go.dataset.go==="todo") ui.todoF = "진행 중"; render(); scrollTo(0,0); return }
   const pc = t.closest("[data-pc]"); if(pc){ ui.progCat = pc.dataset.pc; render(); return }
   const tf = t.closest("[data-tf]"); if(tf){ ui.todoF = tf.dataset.tf; render(); return }
+  const gop = t.closest("[data-gopen]");
+  if(gop){ const id = gop.dataset.gopen, card = gop.parentElement; (ui.gopen ||= {})[id] = !ui.gopen[id]; card.classList.toggle("open", ui.gopen[id]); gop.querySelector(".chev").textContent = ui.gopen[id]?"▴":"▾"; return }
   const ss = t.closest("[data-ss]"); if(ss){ ui.study = ss.dataset.ss; render(); return }
   const tg = t.closest("[data-target]"); if(tg){ const T = (doc().targets ||= {}); (T[tg.dataset.target] ||= {}).target = +tg.dataset.v; render(); saveDoc({targets:T}); return }
   const gc = t.closest("[data-gc]"); if(gc){ gradCourseSheet(+gc.dataset.gc); return }
@@ -1020,7 +1239,23 @@ document.addEventListener("click", async ev=>{
   if(a==="survey"){ close(); startSurvey(false) }
   if(a==="link"){ close(); onboardEcampus(true) }
   if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await fn("unlink").catch(e=>toast(e.message)); close(); await loadMe(); toast("연결을 해제했어요") }
-  if(a==="testpush") fn("test_push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
+  if(a==="testpush") testPush();
+  if(a==="caladd"){
+    const u = $("#calUrl").value.trim(), cals = (doc().cals ||= []);
+    $("#calErr").textContent = "";
+    if(!u) return;
+    if(cals.length>=3){ $("#calErr").textContent = "캘린더는 3개까지 추가할 수 있어요."; return }
+    act.disabled = true; act.textContent = "확인 중";
+    try{ const r = await fn("cal_test", {url:u}); cals.push({url:u, name: /google/.test(u) ? "구글" : /icloud/.test(u) ? "아이폰" : "내 캘린더"}); await saveDocNow(); $("#calUrl").value = ""; renderCals(); toast(`일정 ${r.count}개를 찾았어요. 곧 달력에 보여요`); fn("refresh").then(()=>setTimeout(()=>loadMe().then(render).catch(()=>{}), 8000)).catch(()=>{}) }
+    catch(e){ $("#calErr").textContent = e.message }
+    act.disabled = false; act.textContent = "추가";
+  }
+  if(a==="caldel"){ const cals = doc().cals||[]; cals.splice(+act.dataset.i,1); await saveDocNow(); renderCals(); toast("삭제했어요. 다음 확인 때 달력에서도 빠져요") }
+  if(a==="feedcopy"){ navigator.clipboard?.writeText(act.dataset.u).then(()=>toast("복사했어요")).catch(()=>toast("주소를 길게 눌러 복사해 주세요")) }
+  if(a==="feedreset"){ if(confirm("새 주소를 만들면 지금 구독한 캘린더는 더 이상 갱신되지 않아요. 계속할까요?")){ await fn("feed",{reset:true}).catch(e=>toast(e.message)); loadFeed(); toast("새 주소를 만들었어요. 다시 구독해 주세요") } }
+  if(a==="pushon"){ act.disabled = true; try{ await PUSH.enable(); toast("알림을 켰어요"); await refreshPush(); testPush() }catch(e){ toast(e.message); act.disabled = false } }
+  if(a==="pushoff"){ await PUSH.disable(); toast("이 기기 알림을 껐어요"); refreshPush() }
+  if(a==="chime"){ const v = ls.get("chime",1) ? 0 : 1; ls.set("chime", v); act.classList.toggle("on", !!v); if(v) chime() }
   if(a==="copytopic"){ navigator.clipboard?.writeText(ME.topic).then(()=>toast("복사했어요")).catch(()=>toast(ME.topic)) }
   if(a==="logout"){ close(); logout() }
   if(a==="withdraw"){
@@ -1073,7 +1308,7 @@ $("#refresh").onclick = async ()=>{
 
 /* ═════════ 시작 ═════════ */
 const DEF_DOC = {profile:null, grad:null, targets:{}, marks:{saved:{}, applied:{}},
-  settings:{brief:true, program_alert:"eligible", show_grade:false, lecture_alert:true, assign_alert:true}};
+  settings:{brief:true, brief_time:"08:00", ext_show:true, program_alert:"eligible", show_grade:false, lecture_alert:true, assign_alert:true}};
 async function loadMe(){
   const id = uid();
   const [p, ev, d, l, pr] = await Promise.all([
@@ -1100,6 +1335,8 @@ async function loadMe(){
 async function boot(){
   try{ await loadMe() }catch(e){ authScreen("login", ko(e)); return }
   if(!ls.get("onboarded:"+uid()) && !ME.ecampus && !ME.doc.profile){ onboardEcampus(false); return }
+  // 이미 알림을 켠 기기면 조용히 다시 등록 (서버 키가 바뀌었거나 등록이 사라졌을 때 대비)
+  if(PUSH.supported() && Notification.permission==="granted") PUSH.enable().catch(()=>{});
   show("app"); render();
 }
 (async ()=>{
@@ -1116,6 +1353,41 @@ async function boot(){
 })();
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && ME && SESSION) loadMe().catch(()=>{}) });
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+/* ═════════ 시작 화면 + 띠링 ═════════ */
+function chime(){
+  const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return false;
+  const ctx = chime.ctx || (chime.ctx = new AC());
+  if(ctx.state !== "running") ctx.resume?.();
+  const t0 = ctx.currentTime + 0.03, out = ctx.createGain();
+  out.gain.value = 0.9; out.connect(ctx.destination);
+  // 띠(E6) → 링(A6): 종소리처럼 배음을 살짝 섞어요
+  [[1318.5, 0], [1760, 0.14]].forEach(([f, d])=>{
+    [[1, .26, 1.2], [2.76, .06, .5], [5.4, .025, .25]].forEach(([m, g, len])=>{
+      const o = ctx.createOscillator(), v = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f*m;
+      v.gain.setValueAtTime(0.0001, t0+d); v.gain.exponentialRampToValueAtTime(g, t0+d+0.008); v.gain.exponentialRampToValueAtTime(0.0001, t0+d+len);
+      o.connect(v); v.connect(out); o.start(t0+d); o.stop(t0+d+len+0.05);
+    });
+  });
+  return true;
+}
+(function splash(){
+  const sp = $("#splash"); if(!sp) return;
+  let done = false;
+  const hide = (ms)=> setTimeout(()=>{ if(done) return; done = true; sp.classList.add("out"); setTimeout(()=>sp.remove(), 400) }, ms);
+  if(!ls.get("chime",1)){ hide(700); return }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let ctx = null; try{ ctx = AC && (chime.ctx = new AC()) }catch(e){}
+  const tryNow = ctx ? Promise.race([ctx.resume().then(()=>ctx.state==="running"), new Promise(r=>setTimeout(()=>r(false), 250))]).catch(()=>false) : Promise.resolve(false);
+  tryNow.then(ok=>{
+    if(ok){ chime(); hide(1100); return }
+    // 휴대폰은 화면을 한 번 눌러야 소리를 낼 수 있어요
+    sp.querySelector(".sp-tap").hidden = false;
+    sp.addEventListener("click", ()=>{ chime(); hide(650) }, {once:true});
+    hide(6000);
+  });
+})();
 </script>
 </body>
 </html>

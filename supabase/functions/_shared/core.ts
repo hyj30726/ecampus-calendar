@@ -1,3 +1,4 @@
+import { type PushSub, sendWebPush, type Vapid } from "./webpush.ts";
 // 이캠 캘린더 공통 로직 (Supabase Edge Functions, Deno)
 //  - eCampus(코스모스/Moodle) 모바일 API: 공지, 성적(가중치), 과제, 온라인 강의 진도, 마감
 //  - 국민대 홈페이지 게시판: 신청 가능한 프로그램 수집·분류·자격 추출
@@ -42,6 +43,27 @@ export function htmlToText(s: string): string {
   s = s.replace(/<td[^>]*>/gi, " ").replace(/<[^>]+>/g, "");
   s = unescapeHtml(s).replace(/\u00a0/g, " ");
   return s.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+}
+// 공지 본문 HTML을 앱에 보여줄 수 있게 간단히 정리 (스크립트·스타일·속성 제거, 링크·이미지 주소는 절대 경로로)
+const KEEP_TAGS = new Set(["p", "br", "div", "span", "b", "strong", "i", "em", "u", "ul", "ol", "li", "table", "thead", "tbody",
+  "tr", "td", "th", "h1", "h2", "h3", "h4", "h5", "h6", "img", "a", "blockquote", "hr", "font", "sup", "sub", "caption"]);
+export function cleanHtml(html: string, base = ""): string {
+  let s = html.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style|noscript|iframe|object|form|button|input|select|textarea)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(script|style|iframe|object|embed|input|meta|link)[^>]*\/?>/gi, "");
+  const abs = (u: string) => { try { const x = new URL(unescapeHtml(u), base || undefined); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; } };
+  s = s.replace(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g, (_m, close, tag, attrs) => {
+    const t = tag.toLowerCase();
+    if (!KEEP_TAGS.has(t)) return "";
+    if (close) return `</${t}>`;
+    const out: string[] = [];
+    for (const [, k, v1, v2, v3] of attrs.matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+      const key = k.toLowerCase(), val = v1 ?? v2 ?? v3 ?? "";
+      if ((key === "src" && t === "img") || (key === "href" && t === "a")) { const u = abs(val); if (u) out.push(`${key}="${u.replace(/"/g, "&quot;")}"`); }
+      else if ((key === "colspan" || key === "rowspan") && /^\d{1,2}$/.test(val)) out.push(`${key}="${val}"`);
+    }
+    return `<${t}${out.length ? " " + out.join(" ") : ""}>`;
+  });
+  return s.replace(/(&nbsp;|\s)+/g, (m) => (m.includes("\n") ? "\n" : " ")).trim();
 }
 export async function sha(s: string, n = 16): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -97,21 +119,44 @@ export function parseDates(span: string, refTs: number): number[] {
 export class Notifier {
   sent = 0;
   log: string[] = [];
-  constructor(private c: Cfg, private topic: string | null) {}
+  results: string[] = [];
+  constructor(
+    private c: Cfg, private topic: string | null,
+    private web?: { subs: PushSub[]; vapid: Vapid | null; gone?: (endpoint: string) => Promise<void> },
+  ) {}
   async push(title: string, message: string, url = "", tags = "", priority = 3) {
     this.sent++;
     this.log.push(`${title} | ${message}`);
-    if (!this.topic) return;
-    const body: Record<string, unknown> = { topic: this.topic, title, message, priority };
     const click = url || this.c.appUrl;
+    const subs = this.web?.vapid ? this.web.subs : [];
+    let delivered = 0;
+    // 1) 앱 자체 알림 (웹 푸시)
+    await Promise.all(subs.map(async (s) => {
+      try {
+        const st = await sendWebPush(s, { title, body: message, url: click }, this.web!.vapid!);
+        this.results.push(`app:${st}`);
+        if (st < 300) delivered++;
+        else if (st === 404 || st === 410) await this.web!.gone?.(s.endpoint).catch(() => {});
+      } catch (e) {
+        this.results.push("app:err");
+        console.log("webpush 실패:", String(e));
+      }
+    }));
+    // 2) 앱 알림을 켜지 않은 사람만 ntfy로
+    if (subs.length || !this.topic) return delivered;
+    const body: Record<string, unknown> = { topic: this.topic, title, message, priority };
     if (click) body.click = click;
     if (tags) body.tags = [tags];
     try {
       const r = await fetch(this.c.ntfy, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      await r.body?.cancel();
+      this.results.push(`ntfy:${r.status}`);
+      if (r.status >= 300) console.log("ntfy", r.status, (await r.text()).slice(0, 150));
+      else { delivered++; await r.body?.cancel(); }
     } catch (e) {
+      this.results.push("ntfy:err");
       console.log("ntfy 실패:", String(e));
     }
+    return delivered;
   }
 }
 
@@ -404,6 +449,7 @@ export class Ecampus {
         out.push({
           id: `n${did}`, courseid: f.course, course: names.get(f.course) || "",
           title: x.name || x.subject || "(제목 없음)", body: htmlToText(x.message || "").slice(0, 4000),
+          html: (() => { const h = cleanHtml(x.message || "", this.c.base + "/"); return h.length <= 12000 ? h : ""; })(),
           author: x.userfullname || "", ts: +ts, url: `${this.c.base}/mod/forum/discuss.php?d=${did}`,
         });
       }
@@ -669,15 +715,38 @@ export async function listBoard(c: Cfg, board: string) {
   return out;
 }
 
-export async function boardDetail(url: string, title: string) {
-  let text = htmlToText(await getText(url));
+export async function boardDetail(url: string, title: string): Promise<{ body: string; html: string }> {
+  const page = await getText(url);
+  const a = page.indexOf('class="view_inner"');
+  if (a >= 0) {
+    const start = page.indexOf(">", a) + 1;
+    let end = page.indexOf('class="view_bottom"', start);
+    if (end < 0) end = page.indexOf('class="info_guide_wrap"', start);
+    let inner = page.slice(start, end > 0 ? page.lastIndexOf("<div", end) : start + 60000);
+    inner = inner.replace(/(<\/div>\s*)+$/i, "");
+    // 첨부파일 목록
+    const f = page.indexOf('class="board_atc file"');
+    const files: string[] = [];
+    if (f >= 0 && f < start) {
+      const seg = page.slice(f, page.indexOf("</ul>", f) + 5);
+      for (const m of seg.matchAll(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+        const name = htmlToText(m[2]).trim();
+        if (name) files.push(`<li><a href="${/^(javascript|#)/i.test(m[1]) ? url : m[1]}">📎 ${name}</a></li>`);
+      }
+    }
+    let html = cleanHtml(inner, url);
+    if (files.length) html += `<h4>첨부파일</h4><ul>${cleanHtml(files.join(""), url)}</ul>`;
+    const text = htmlToText(inner);
+    return { body: `${title}\n${text}`.slice(0, 7000), html: html.length > 20000 ? "" : html };
+  }
+  let text = htmlToText(page);
   const i = text.indexOf(title.slice(0, 20));
   if (i >= 0) text = text.slice(i);
   for (const marker of ["이전글", "다음글", "\n목록\n"]) {
     const j = text.indexOf(marker, 50);
     if (j > 0) text = text.slice(0, j);
   }
-  return text.slice(0, 7000);
+  return { body: text.slice(0, 7000), html: "" };
 }
 
 export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<string, any>) {
@@ -693,11 +762,14 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
       if (EXCLUDE_KW.test(p.title) || !APPLY_KW.test(p.title)) continue;
       const bkey = `B${b}_${p.pid}`;
       let body: string | undefined = cache[bkey]?.body;
-      if (body === undefined) {
-        if (budget <= 0) continue;
-        budget--;
-        try { body = await boardDetail(p.url, p.title); } catch (e) { console.log(`본문 실패 ${p.url}: ${e}`); continue; }
-        cache[bkey] = { body, t: now };
+      let html: string = cache[bkey]?.html ?? "";
+      if (body === undefined || cache[bkey]?.v !== 2) {
+        if (budget <= 0) { if (body === undefined) continue; }
+        else {
+          budget--;
+          try { ({ body, html } = await boardDetail(p.url, p.title)); cache[bkey] = { body, html, v: 2, t: now }; }
+          catch (e) { console.log(`본문 실패 ${p.url}: ${e}`); if (body === undefined) continue; }
+        }
       }
       const ref = p.date || now;
       const info = await sm.cached("P" + await sha(p.pid + body),
@@ -709,7 +781,7 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
       out.push({
         id: `p${b}_${p.pid}`, board: BOARD_NAMES[b] || b, category: cat, title: p.title, url: p.url, ts: p.date || now,
         summary: info.summary || "", apply_start: info.apply_start, apply_end: info.apply_end, how: info.how_to_apply || [],
-        documents: info.documents || [], benefit: info.benefit, elig: info.eligibility || {}, body: body.slice(0, 6000), ai: !!info._ai,
+        documents: info.documents || [], benefit: info.benefit, elig: info.eligibility || {}, body: html ? "" : body!.slice(0, 6000), html, ai: !!info._ai,
       });
     }
   }

@@ -1,6 +1,8 @@
 // 앱이 호출하는 기능 (로그인 필수). 일정·설정 읽기/쓰기는 앱이 DB에 직접 해요(행 단위 보안 규칙).
 //   link {username,password} / unlink / refresh / test_push / delete_account
 import { Cfg, Ecampus, EcampusError, Notifier, seal } from "../_shared/core.ts";
+import { vapid } from "../_shared/db.ts";
+import { fetchCalendar } from "../_shared/extcal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -58,10 +60,46 @@ export function makeApi(db: Db, opts: {
           if (u) background(Promise.resolve().then(() => opts.kick(uid)));
           return json(202, { ok: true });
         }
+        case "push_key": {
+          const v = await vapid(db, c.appUrl || "mailto:push@example.com");
+          return json(200, { key: v.publicKey });
+        }
+        case "push_sub": {
+          const s = body.sub || {};
+          const ok = typeof s.endpoint === "string" && /^https:\/\/[^\s]{10,990}$/.test(s.endpoint) &&
+            typeof s.keys?.p256dh === "string" && s.keys.p256dh.length < 200 && typeof s.keys?.auth === "string" && s.keys.auth.length < 100;
+          if (!ok) return json(400, { error: "알림 등록 정보가 올바르지 않아요." });
+          await db.addSub(uid, { endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth });
+          return json(200, { ok: true });
+        }
+        case "push_unsub": {
+          if (typeof body.endpoint === "string") await db.delSub(body.endpoint, uid);
+          return json(200, { ok: true });
+        }
         case "test_push": {
           const u = await db.user(uid);
-          await new Notifier(c, u?.topic || null).push("✅ 알림 연결 완료", "이제 과제·성적·프로그램 알림을 받을 수 있어요.", "", "white_check_mark");
-          return json(200, { ok: true });
+          const subs = u?.subs || [];
+          const vk = subs.length ? await vapid(db, c.appUrl || "mailto:push@example.com") : null;
+          const nt = new Notifier(c, u?.topic || null, { subs, vapid: vk, gone: (e) => db.delSub(e) });
+          const n = await nt.push("✅ 알림 연결 완료", "이제 과제·성적·프로그램 알림을 받을 수 있어요.", "", "white_check_mark");
+          return json(200, { ok: n > 0, delivered: n, devices: subs.length, results: nt.results });
+        }
+        case "feed": {
+          // 캘린더 구독 키 확인 / 새로 만들기(이전 주소는 더 이상 안 열려요)
+          if (body.reset) {
+            const k = [...crypto.getRandomValues(new Uint8Array(20))].map((b) => b.toString(16).padStart(2, "0")).join("");
+            await db.setFeedKey(uid, k);
+          }
+          return json(200, { key: await db.feedKey(uid) });
+        }
+        case "cal_test": {
+          try {
+            const now = Math.floor(Date.now() / 1000);
+            const evs = await fetchCalendar(String(body.url || ""), now - 40 * 86400, now + 200 * 86400);
+            return json(200, { ok: true, count: evs.length });
+          } catch (e) {
+            return json(400, { error: String((e as Error)?.message || e).slice(0, 120) });
+          }
         }
         case "delete_account": {
           await db.deleteUser(uid);
