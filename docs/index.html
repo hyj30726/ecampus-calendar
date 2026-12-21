@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>이캠 캘린더</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="이캠 캘린더">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+
+:root{
+  --bg:#ffffff; --soft:#f6f6f8; --soft2:#eeeef2; --line:#ececf0;
+  --ink:#0d0d10; --ink2:#3a3a42; --sub:#8a8a94;
+  --accent:#2f5bff; --accent-soft:#eef2ff;
+  --c-notice:#3d6bff; --c-due:#ff5b3a; --c-grade:#13a679; --c-prog:#8b5cf6;
+  --k-장학:#0f9d74; --k-교육:#2f5bff; --k-해외:#8b5cf6; --k-공모·행사:#e08a00; --k-봉사:#e0457b; --k-기타:#8a8a94;
+  --ok:#0f9d74; --check:#d98a00; --no:#c9ccd3;
+  --r:18px; --sb:env(safe-area-inset-bottom); --st:env(safe-area-inset-top);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;font-size:15px;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+.hidden{display:none!important}
+.muted{color:var(--sub)}
+.row{display:flex;align-items:center;gap:8px}
+
+/* ── 잠금 & 설문 ── */
+.full{min-height:100dvh;display:flex;flex-direction:column;padding:calc(var(--st) + 28px) 24px calc(var(--sb) + 24px)}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+.big{font-size:30px;font-weight:750;letter-spacing:-.035em;line-height:1.22;margin:10px 0 10px}
+.lead{color:var(--sub);line-height:1.6;margin:0 0 24px}
+.field{width:100%;padding:16px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);font-size:16px;outline:none;transition:border .15s}
+.field:focus{border-color:var(--ink)}
+.btn{width:100%;padding:16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;font-size:16px}
+.btn:disabled{opacity:.3}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.err{color:#e5484d;font-size:14px;min-height:20px;margin-top:10px}
+.progress{height:4px;background:var(--soft2);border-radius:2px;overflow:hidden;margin-bottom:28px}
+.progress i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.q{font-size:22px;font-weight:700;letter-spacing:-.03em;margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.chip{padding:11px 16px;border-radius:999px;background:var(--soft);font-weight:600;font-size:15px;border:1.5px solid transparent}
+.chip.on{background:var(--ink);color:#fff}
+.spacer{flex:1}
+.survey-nav{display:flex;gap:10px}
+.survey-nav .btn.ghost{width:30%}
+
+/* ── 상단 ── */
+header{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.92);backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);padding:calc(var(--st) + 10px) 20px 10px}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:36px}
+.top .t{font-size:13px;color:var(--sub);font-weight:600}
+.iconb{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--ink2)}
+.iconb:active{background:var(--soft)}
+.iconb svg{width:20px;height:20px}
+h1.page{font-size:30px;font-weight:780;letter-spacing:-.04em;margin:4px 0 0}
+main{padding:4px 16px calc(96px + var(--sb))}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:28px 4px 12px}
+.sec h3{margin:0;font-size:18px;font-weight:720;letter-spacing:-.03em}
+.sec .more{font-size:13px;color:var(--sub)}
+
+/* ── 캘린더 ── */
+.monthnav{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 8px}
+.monthnav b{font-size:17px;font-weight:700}
+.cal .dow,.cal .grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.cal .dow div{text-align:center;font-size:12px;color:var(--sub);padding:6px 0 8px;font-weight:600}
+.day{height:50px;display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:4px;border-radius:12px;font-size:15px;font-variant-numeric:tabular-nums;font-weight:500}
+.day .n{width:30px;height:30px;display:grid;place-items:center;border-radius:50%}
+.day.out{color:#c7c7cd}
+.day.sun{color:#e5484d}.day.sun.out{color:#f3b8ba}
+.day.today .n{background:var(--accent-soft);color:var(--accent);font-weight:750}
+.day.sel .n{background:var(--ink);color:#fff;font-weight:700}
+.dots{display:flex;gap:3px;height:5px}
+.dots i{width:5px;height:5px;border-radius:50%}
+.legend{display:flex;gap:14px;justify-content:center;margin:6px 0 0;font-size:12px;color:var(--sub)}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:6px;height:6px;border-radius:50%}
+
+/* ── 카드 ── */
+.card{display:flex;gap:14px;width:100%;text-align:left;padding:16px;border-radius:var(--r);background:var(--bg);border:1px solid var(--line);margin-bottom:10px;transition:transform .08s}
+.card:active{transform:scale(.985)}
+.card .stripe{width:3px;border-radius:3px;background:var(--c);flex:none}
+.card .b{flex:1;min-width:0}
+.meta{font-size:12.5px;color:var(--sub);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.title{font-weight:650;font-size:15.5px;line-height:1.42;margin-top:4px;word-break:keep-all;overflow-wrap:anywhere}
+.desc{font-size:13.5px;color:var(--ink2);line-height:1.5;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.score{font-weight:750;font-size:17px;font-variant-numeric:tabular-nums}
+.dday{font-size:12.5px;font-weight:750;padding:4px 8px;border-radius:8px;background:var(--soft);white-space:nowrap}
+.dday.hot{background:#fff0ec;color:var(--c-due)}
+.pill{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--c) 11%,white);color:var(--c);white-space:nowrap}
+.new{font-size:10.5px;font-weight:800;color:#fff;background:var(--c-due);padding:2px 6px;border-radius:5px}
+.badge-ok{color:var(--ok)}.badge-check{color:var(--check)}.badge-no{color:#9a9aa3}
+.elig{font-size:12px;font-weight:700;display:flex;align-items:center;gap:4px}
+.elig::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.empty{color:var(--sub);text-align:center;padding:34px 0;font-size:14px;background:var(--soft);border-radius:var(--r)}
+.status{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px}
+.st-new{background:#fff0ec;color:var(--c-due)}.st-submitted{background:#e8f7f1;color:var(--ok)}.st-draft{background:#fff6e0;color:#b07000}.st-unknown{background:var(--soft);color:var(--sub)}
+.card.done{opacity:.55}
+
+/* 필터 */
+.filters{display:flex;gap:8px;overflow-x:auto;padding:2px 4px 4px;margin:14px -16px 4px;padding-left:20px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.f{padding:8px 14px;border-radius:999px;background:var(--soft);font-weight:650;font-size:14px;white-space:nowrap}
+.f.on{background:var(--ink);color:#fff}
+.toggle{display:flex;align-items:center;justify-content:space-between;margin:12px 4px 0;font-size:14px;color:var(--ink2)}
+.sw{width:44px;height:26px;border-radius:13px;background:var(--soft2);position:relative;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:.2s}
+.sw.on{background:var(--ink)}.sw.on::after{left:21px}
+.profile-strip{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--soft);border-radius:14px;margin-top:12px;font-size:13.5px;color:var(--ink2);width:100%;text-align:left}
+.profile-strip b{color:var(--ink)}
+
+/* 하단 탭 */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.94);backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);border-top:1px solid var(--line);padding:6px 4px calc(6px + var(--sb));z-index:6}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:#a3a3ab;padding:4px 0;position:relative}
+nav.tabs button.on{color:var(--ink)}
+nav.tabs svg{width:24px;height:24px}
+nav.tabs .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--c-due);color:#fff;font-size:10px;font-weight:800;min-width:16px;height:16px;border-radius:8px;display:grid;place-items:center;padding:0 4px}
+
+/* 시트 */
+#sheet{position:fixed;inset:0;background:rgba(10,10,14,.32);z-index:10;display:flex;align-items:flex-end;animation:fade .18s}
+#sheet .panel{background:var(--bg);width:100%;max-height:90dvh;overflow:auto;border-radius:24px 24px 0 0;padding:8px 22px calc(28px + var(--sb));animation:up .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(40px);opacity:.6}}
+.grip{width:36px;height:5px;border-radius:3px;background:var(--soft2);margin:6px auto 18px}
+.sh-title{font-size:22px;font-weight:760;letter-spacing:-.035em;line-height:1.32;margin:10px 0 6px;word-break:keep-all}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:10px 12px;margin-top:20px;font-size:14.5px;line-height:1.5}
+.kv dt{color:var(--sub)}.kv dd{margin:0;font-weight:550}
+.block{margin-top:24px}
+.block h4{font-size:13px;color:var(--sub);font-weight:700;margin:0 0 10px;letter-spacing:.01em}
+.summary{background:var(--soft);border-radius:14px;padding:14px 16px;line-height:1.6;font-size:15px}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;padding:8px 0;line-height:1.5;font-size:15px}
+.steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12.5px;font-weight:750;display:grid;place-items:center;margin-top:-1px}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{display:flex;gap:10px;padding:6px 0;font-size:14.5px;line-height:1.45}
+.checks .i{flex:none;width:20px;text-align:center;font-weight:800}
+.cautions li{color:var(--ink2);font-size:14.5px;line-height:1.5;padding:3px 0}
+.orig{white-space:pre-wrap;line-height:1.7;font-size:14.5px;color:var(--ink2);background:var(--soft);border-radius:14px;padding:16px;max-height:none}
+.linkbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:650;margin-top:8px;text-decoration:none;color:var(--ink)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}
+.actions .btn{font-size:15px;padding:14px}
+.aitag{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:5px}
+.rel{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;width:100%;text-align:left}
+.rel .orig{display:none;margin-top:10px}.rel.open .orig{display:block}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + var(--sb));background:var(--ink);color:#fff;padding:10px 18px;border-radius:22px;font-size:13.5px;z-index:20;font-weight:600}
+
+/* ── v3 추가 ── */
+.ev-ink{--c:#0d0d10}.ev-blue{--c:#2f5bff}.ev-green{--c:#0f9d74}.ev-orange{--c:#f07b1a}.ev-pink{--c:#e0457b}.ev-violet{--c:#8b5cf6}
+.linkish{color:var(--accent);font-weight:650;font-size:14px}
+.auth-switch{text-align:center;margin-top:16px;font-size:14px;color:var(--sub)}
+.auth-switch button{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink2);line-height:1.55;background:var(--soft);padding:14px;border-radius:14px;margin-top:14px}
+.consent input{margin-top:3px;width:18px;height:18px;accent-color:var(--ink);flex:none}
+.stack{display:flex;flex-direction:column;gap:10px}
+.note{font-size:13px;color:var(--sub);line-height:1.6;margin-top:12px}
+.fab{position:fixed;right:18px;bottom:calc(84px + var(--sb));width:56px;height:56px;border-radius:18px;background:var(--ink);color:#fff;display:grid;place-items:center;box-shadow:0 8px 24px rgba(13,13,16,.22);z-index:7}
+.fab svg{width:26px;height:26px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:12px;padding:4px;margin:14px 0 4px}
+.seg button{padding:9px 0;border-radius:9px;font-weight:650;font-size:14px;color:var(--sub)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.box{border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:10px}
+.box h5{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em}
+.bar{height:10px;border-radius:6px;background:var(--soft2);overflow:hidden;display:flex;margin-top:10px}
+.bar i{display:block;height:100%}
+.bar .done{background:var(--ink)}.bar .now{background:#b9b9c2}
+.kpi{display:flex;align-items:baseline;gap:6px;margin-top:6px}
+.kpi b{font-size:28px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.itemrow{display:grid;grid-template-columns:1fr auto 64px;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.itemrow:first-of-type{border-top:0}
+.itemrow .w{width:64px;padding:7px 6px;border-radius:9px;border:1px solid var(--line);text-align:right;font-size:14px}
+.need{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);color:#1f3fbf;font-size:14.5px;line-height:1.5}
+.need.bad{background:#fff0ec;color:#b8361d}.need.good{background:#e8f7f1;color:#0b7a5a}
+.preset{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.preset button{padding:7px 12px;border-radius:999px;background:var(--soft);font-size:13px;font-weight:650}
+.preset button.on{background:var(--ink);color:#fff}
+.catrow{margin-top:14px}
+.catrow .h{display:flex;justify-content:space-between;font-size:14px}
+.catrow .h span:last-child{color:var(--sub)}
+.crow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 2px;border-top:1px solid var(--line);font-size:14.5px}
+.crow .tag{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--soft);color:var(--ink2);white-space:nowrap}
+.crow .tag.unk{background:#fff6e0;color:#b07000}
+.form label{display:block;font-size:13px;font-weight:650;color:var(--sub);margin:16px 0 8px}
+.form .field{padding:13px 14px;font-size:16px}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.swrow{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;border-top:1px solid var(--line);font-size:15px}
+.swrow:first-child{border-top:0}
+.swrow small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
+.danger{color:#e5484d!important}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.topicbox{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--soft);padding:12px 14px;border-radius:12px;word-break:break-all;margin-top:8px}
+.lec{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:#f2ecff;color:#6d3fd6}
+.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:14px;background:#fff6e0;color:#8a5a00;font-size:13.5px;margin:10px 0 0;width:100%;text-align:left}
+
+/* ── 가시성 개선 ── */
+:root{--sub:#62626c;--ink2:#26262d;--line:#e4e4ea;--soft:#f3f3f6}
+html,body{font-size:16px}
+h1.page{font-size:32px}
+.top .t{font-size:13.5px;color:#55555f}
+.sec{margin:30px 4px 12px}
+.sec h3{font-size:19.5px;font-weight:760}
+.sec .more{font-size:14px;font-weight:600;color:#55555f}
+.card{padding:16px 16px 16px 14px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(16,16,24,.04);gap:12px}
+.card::before{content:"";width:4px;border-radius:4px;background:var(--c,var(--line));flex:none;align-self:stretch}
+.card .stripe{display:none}
+.title{font-size:16.5px;font-weight:700;line-height:1.4;margin-top:6px}
+.desc{font-size:14.5px;color:#3c3c45;line-height:1.55}
+.meta{font-size:13.5px;color:#5c5c66;gap:6px}
+.dday{font-size:14px;font-weight:800;padding:6px 10px;border-radius:10px;background:#eeeef3;color:var(--ink)}
+.dday.hot{background:var(--c-due);color:#fff}
+.status{font-size:12.5px;padding:4px 9px;font-weight:750}
+.type{font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;color:#fff;background:var(--c);letter-spacing:.01em}
+.pill{font-size:12.5px;padding:4px 9px}
+.elig{font-size:12.5px;padding:4px 9px;border-radius:6px}
+.elig::before{display:none}
+.badge-ok{background:#e3f6ee;color:#0a7a59}.badge-check{background:#fff3d9;color:#8f5b00}.badge-no{background:#eeeef2;color:#6b6b75}
+.lec{font-size:12px;padding:4px 9px}
+.day{height:54px;font-size:16px}
+.day .n{width:32px;height:32px}
+.dots i{width:6px;height:6px}
+.dots{height:6px;gap:3px}
+.cal .dow div{font-size:13px;color:#55555f}
+.legend{font-size:12.5px;color:#55555f;flex-wrap:wrap;row-gap:4px}
+.legend i{width:8px;height:8px}
+.f{padding:10px 16px;font-size:15px}
+.monthnav b{font-size:19px}
+nav.tabs{padding:8px 4px calc(8px + var(--sb))}
+nav.tabs button{font-size:12px;font-weight:650;color:#8c8c96;gap:4px}
+nav.tabs button svg{width:26px;height:26px;padding:3px 14px;box-sizing:content-box;border-radius:14px}
+nav.tabs button.on{color:var(--ink);font-weight:800}
+nav.tabs button.on svg{background:var(--accent-soft);color:var(--accent)}
+nav.tabs .bd{top:-2px;left:calc(50% + 10px)}
+.empty{font-size:15px;color:#5c5c66;padding:30px 16px}
+.kv{font-size:15.5px}.kv dt{color:#5c5c66}
+.summary{font-size:16px}
+.steps li{font-size:16px}
+.sh-title{font-size:23px}
+.block h4{font-size:14px;color:#55555f}
+.toggle{font-size:15px;color:var(--ink2)}
+.need{font-size:15.5px}
+.itemrow{font-size:15px}
+/* 홈 요약 */
+.todaybox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 18px}
+.todaybox button{background:var(--soft);border-radius:16px;padding:14px 12px;text-align:left}
+.todaybox b{display:block;font-size:28px;font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.1}
+.todaybox span{font-size:13px;color:#4a4a54;font-weight:650}
+.todaybox .hot{background:#fff0ec}.todaybox .hot b{color:var(--c-due)}
+.todaybox .ok{background:#e9f8f2}.todaybox .ok b{color:#0a7a59}
+
+/* ── 색 줄이기: 흑백 + 파랑(강조) + 빨강(임박만) ── */
+:root{--c-due:#0d0d10;--c-notice:#2f5bff;--c-grade:#0d0d10;--c-prog:#2f5bff;
+  --k-장학:#0d0d10;--k-교육:#0d0d10;--k-해외:#0d0d10;--k-공모·행사:#0d0d10;--k-봉사:#0d0d10;--k-기타:#0d0d10;--urgent:#e5484d}
+.card::before{display:none}
+.card{padding:16px 18px}
+.type{background:var(--soft);color:var(--ink2);font-weight:750}
+.pill{background:var(--soft)!important;color:var(--ink2)!important}
+.new{background:var(--accent)}
+.dday{background:var(--soft);color:var(--ink)}
+.dday.hot{background:#fdecec;color:var(--urgent)}
+.status,.st-new,.st-draft,.st-unknown,.st-submitted{background:transparent;color:var(--sub);padding:0;font-weight:650}
+.st-new{color:var(--ink)}
+.badge-ok{background:var(--accent-soft);color:var(--accent)}
+.badge-check,.badge-no{background:transparent;color:var(--sub);padding-left:0}
+.lec{background:var(--soft);color:var(--ink2)}
+.todaybox button,.todaybox .hot,.todaybox .ok{background:var(--soft)}
+.todaybox b,.todaybox .ok b{color:var(--ink)}
+.todaybox .hot b{color:var(--urgent)}
+.need{background:var(--soft);color:var(--ink)}
+.need.good{background:var(--accent-soft);color:var(--accent)}
+.need.bad{background:#fdecec;color:#b42328}
+.crow .tag.unk{background:var(--ink);color:#fff}
+.aitag{background:var(--soft);color:var(--ink2)}
+.ev-ink{--c:#0d0d10}.ev-blue{--c:#2f5bff}.ev-gray{--c:#9a9aa3}
+nav.tabs .bd{background:var(--urgent)}
+
+/* 홈 요약: 한 줄로 작게 */
+.todaybox{display:flex;gap:6px;margin:2px 0 14px}
+.todaybox button{flex:1;display:flex;align-items:baseline;justify-content:center;gap:6px;padding:9px 6px;border-radius:12px;background:var(--soft);white-space:nowrap}
+.todaybox b{display:inline;font-size:17px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.todaybox span{font-size:12.5px;font-weight:600;color:#55555f}
+</style>
+</head>
+<body>
+
+<!-- 로그인 / 회원가입 -->
+<section id="auth" class="full hidden"></section>
+
+<!-- 처음 설정 (eCampus 연결 → 설문 → 알림) -->
+<section id="onboard" class="full hidden"></section>
+
+<!-- 설문 -->
+<section id="survey" class="full hidden">
+  <div class="progress"><i id="sp"></i></div>
+  <div id="sq"></div>
+  <div class="spacer"></div>
+  <div class="survey-nav"><button class="btn ghost" id="sBack">이전</button><button class="btn" id="sNext">다음</button></div>
+</section>
+
+<!-- 앱 -->
+<div id="app" class="hidden">
+  <header>
+    <div class="top">
+      <span class="t" id="updated"></span>
+      <div class="row" style="gap:0">
+        <button class="iconb" id="refresh" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg></button>
+        <button class="iconb" id="me" aria-label="내 정보"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+      </div>
+    </div>
+    <h1 class="page" id="pageTitle">홈</h1>
+    <div id="banner"></div>
+  </header>
+
+  <main>
+    <section id="v-home">
+      <div class="todaybox" id="todayBox"></div>
+      <div class="monthnav">
+        <b id="monthTitle"></b>
+        <div class="row" style="gap:0">
+          <button class="iconb" id="prev" aria-label="이전 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="iconb" id="next" aria-label="다음 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="cal">
+        <div class="dow"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div></div>
+        <div class="grid" id="grid"></div>
+        <div class="legend"><span><i style="background:var(--ink)"></i>내 일정</span><span><i style="background:var(--accent)"></i>학교 일정 (과제·강의·공지·신청마감)</span></div>
+      </div>
+      <div class="sec"><h3 id="dayTitle"></h3><button class="more linkish" data-act="addev">+ 일정</button></div>
+      <div id="dayList"></div>
+      <div class="sec"><h3>이번 주 할 일</h3><button class="more" data-go="todo">전체</button></div>
+      <div id="weekList"></div>
+      <div class="sec"><h3>나에게 맞는 프로그램</h3><button class="more" data-go="prog">전체 보기</button></div>
+      <div id="homeProg"></div>
+    </section>
+
+    <section id="v-todo" class="hidden">
+      <div class="filters" id="todoFilters"></div>
+      <div id="todoList"></div>
+    </section>
+
+    <section id="v-prog" class="hidden">
+      <button class="profile-strip" id="profStrip"></button>
+      <div class="filters" id="progFilters"></div>
+      <div class="toggle"><span>지원 가능한 것만 보기</span><button class="sw" id="onlyOk" aria-label="지원 가능한 것만"></button></div>
+      <div class="toggle" style="margin-bottom:8px"><span>마감된 프로그램 숨기기</span><button class="sw on" id="hideClosed" aria-label="마감 숨기기"></button></div>
+      <div id="progList"></div>
+    </section>
+
+    <section id="v-study" class="hidden">
+      <div class="seg" id="studySeg"><button data-ss="grade" class="on">성적</button><button data-ss="target">목표 학점</button><button data-ss="grad">졸업 요건</button></div>
+      <div id="studyBody"></div>
+    </section>
+
+    <section id="v-notice" class="hidden"><div id="noticeList" style="margin-top:12px"></div></section>
+  </main>
+
+  <button class="fab" data-act="addev" aria-label="일정 추가"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+
+  <nav class="tabs">
+    <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/></svg>홈</button>
+    <button data-v="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>할 일<span class="bd hidden" id="bT"></span></button>
+    <button data-v="prog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 4l9 4.5-9 4.5-9-4.5z"/><path d="M7 11v4.5c0 1.5 2.2 3 5 3s5-1.5 5-3V11"/></svg>프로그램<span class="bd hidden" id="bP"></span></button>
+    <button data-v="study"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>학업<span class="bd hidden" id="bG"></span></button>
+    <button data-v="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 10v4h3.5L13 18V6L7.5 10H4z"/><path d="M17 9.5a3.5 3.5 0 0 1 0 5" stroke-linecap="round"/></svg>공지<span class="bd hidden" id="bN"></span></button>
+  </nav>
+</div>
+
+<div id="sheet" class="hidden"><div class="panel"><div class="grip"></div><div id="sheetBody"></div></div></div>
+
+<script>
+/* ═════════ 기본 ═════════ */
+const $ = s => document.querySelector(s);
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k) }catch(e){} }
+};
+let CFG = null, AUTH = ls.get("auth", null), ME = null;
+let ui = {tab:"home", progCat:"전체", onlyOk:false, hideClosed:true, todoF:"진행 중", study:"grade"};
+let view = new Date(); view.setDate(1);
+let selected = ymd(new Date());
+const W = "일월화수목금토";
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0") }
+const T = ts => new Date(ts*1000);
+function hhmm(d){ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0") }
+function fmt(ts){ const d=T(ts); return `${d.getMonth()+1}.${d.getDate()} (${W[d.getDay()]}) ${hhmm(d)}` }
+function fmtD(ts){ const d=T(ts); return `${d.getMonth()+1}.${d.getDate()} (${W[d.getDay()]})` }
+function isoTs(s){ if(!s) return null; const d = new Date(s.length<=10 ? s+"T00:00" : s); return isNaN(d) ? null : d.getTime()/1000 }
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])) }
+function ddayOf(ts){
+  if(!ts) return "";
+  const s = ts - Date.now()/1000;
+  if(s < 0) return "마감";
+  if(s < 86400) return Math.max(1,Math.round(s/3600)) + "시간";
+  const a = new Date(); a.setHours(0,0,0,0); const b = T(ts); b.setHours(0,0,0,0);
+  return "D-" + Math.round((b-a)/864e5);
+}
+function toast(t){ const el=document.createElement("div"); el.className="toast"; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),2000) }
+const catColor = c => `var(--k-${c||"기타"})`;
+const D = () => ME?.data || {};
+const doc = () => ME?.doc || {};
+const profile = () => doc().profile;
+const marks = () => (doc().marks ||= {saved:{}, applied:{}});
+function show(id){ ["auth","onboard","survey","app"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)) }
+
+/* ═════════ Cognito (SDK 없이 직접 호출) ═════════ */
+async function cog(action, payload){
+  const url = CFG.cognitoEndpoint || `https://cognito-idp.${CFG.region}.amazonaws.com/`;
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/x-amz-json-1.1","X-Amz-Target":"AWSCognitoIdentityProviderService."+action}, body:JSON.stringify(payload)});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok){
+    const t = (j.__type||"").split("#").pop();
+    const M = {UsernameExistsException:"이미 가입된 이메일이에요.", NotAuthorizedException:"이메일 또는 비밀번호가 맞지 않아요.",
+      UserNotFoundException:"이메일 또는 비밀번호가 맞지 않아요.", CodeMismatchException:"인증 코드가 맞지 않아요.",
+      ExpiredCodeException:"인증 코드가 만료됐어요. 다시 받아 주세요.", InvalidPasswordException:"비밀번호는 8자 이상, 영문 소문자와 숫자를 포함해야 해요.",
+      LimitExceededException:"시도가 너무 많아요. 잠시 후 다시 해 주세요.", TooManyRequestsException:"시도가 너무 많아요. 잠시 후 다시 해 주세요.",
+      InvalidParameterException:"입력값을 확인해 주세요."};
+    const e = new Error(M[t] || j.message || "요청을 처리하지 못했어요."); e.code = t; throw e;
+  }
+  return j;
+}
+function saveAuth(res, email){
+  const a = res.AuthenticationResult;
+  AUTH = {id:a.IdToken, access:a.AccessToken, refresh:a.RefreshToken || AUTH?.refresh, exp:Date.now()+ (a.ExpiresIn-60)*1000, email: email || AUTH?.email};
+  ls.set("auth", AUTH);
+}
+async function refreshAuth(){
+  if(!AUTH?.refresh) throw new Error("login");
+  const r = await cog("InitiateAuth", {AuthFlow:"REFRESH_TOKEN_AUTH", ClientId:CFG.clientId, AuthParameters:{REFRESH_TOKEN:AUTH.refresh}});
+  saveAuth(r);
+}
+async function api(method, path, body){
+  if(!AUTH) throw new Error("login");
+  if(Date.now() > AUTH.exp) await refreshAuth().catch(()=>{ logout(); throw new Error("login") });
+  let r = await fetch("/api"+path, {method, headers:{"Authorization":"Bearer "+AUTH.id, ...(body?{"Content-Type":"application/json"}:{})}, body: body?JSON.stringify(body):undefined});
+  if(r.status===401){ await refreshAuth().catch(()=>{ logout(); throw new Error("login") }); r = await fetch("/api"+path, {method, headers:{"Authorization":"Bearer "+AUTH.id, ...(body?{"Content-Type":"application/json"}:{})}, body: body?JSON.stringify(body):undefined}) }
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || "서버와 연결하지 못했어요.");
+  return j;
+}
+function logout(){ ls.del("auth"); AUTH = null; ME = null; authScreen("login") }
+
+/* ═════════ 로그인·회원가입 화면 ═════════ */
+let pendingEmail = "";
+function authScreen(mode, msg){
+  show("auth");
+  const A = $("#auth");
+  const head = (t, sub) => `<div class="spacer" style="flex:.35"></div><div class="eyebrow">Kookmin eCampus</div><div class="big">${t}</div><p class="lead">${sub}</p>`;
+  if(mode==="login") A.innerHTML = head("과제, 공지, 장학까지<br>한 곳에서.", "이메일로 로그인하세요.") + `
+    <div class="stack"><input id="aEmail" class="field" type="email" placeholder="이메일" autocomplete="username" value="${esc(pendingEmail)}"><input id="aPw" class="field" type="password" placeholder="비밀번호" autocomplete="current-password"></div>
+    <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
+    <button class="btn" id="aGo">로그인</button>
+    <div class="auth-switch">처음이신가요? <button data-auth="signup">회원가입</button> · <button data-auth="forgot">비밀번호 찾기</button></div>`;
+  if(mode==="signup") A.innerHTML = head("계정 만들기", "이메일과 비밀번호를 정해 주세요. 가입 후 이캠퍼스를 연결해요.") + `
+    <div class="stack"><input id="aEmail" class="field" type="email" placeholder="이메일" autocomplete="username" value="${esc(pendingEmail)}"><input id="aPw" class="field" type="password" placeholder="비밀번호 (8자 이상, 영문 소문자+숫자)" autocomplete="new-password"><input id="aPw2" class="field" type="password" placeholder="비밀번호 확인" autocomplete="new-password"></div>
+    <label class="consent"><input type="checkbox" id="aAgree"><span>이캠퍼스 연결 시 <b>비밀번호는 저장하지 않고</b>, 접속 토큰만 암호화해 보관해요. 일정·설문·성적 정보는 내 계정에만 저장되고 탈퇴하면 모두 삭제돼요. 이에 동의해요.</span></label>
+    <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
+    <button class="btn" id="aGo">가입하기</button>
+    <div class="auth-switch">이미 계정이 있나요? <button data-auth="login">로그인</button></div>`;
+  if(mode==="confirm") A.innerHTML = head("이메일 인증", `<b>${esc(pendingEmail)}</b>로 보낸 6자리 코드를 입력하세요.`) + `
+    <input id="aCode" class="field" inputmode="numeric" maxlength="6" placeholder="인증 코드" autocomplete="one-time-code" style="letter-spacing:.3em;font-size:22px;text-align:center">
+    <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
+    <button class="btn" id="aGo">인증하기</button>
+    <div class="auth-switch"><button data-auth="resend">코드 다시 받기</button> · <button data-auth="login">로그인으로</button></div>`;
+  if(mode==="forgot") A.innerHTML = head("비밀번호 찾기", "가입한 이메일로 재설정 코드를 보내 드려요.") + `
+    <input id="aEmail" class="field" type="email" placeholder="이메일" value="${esc(pendingEmail)}">
+    <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
+    <button class="btn" id="aGo">코드 보내기</button>
+    <div class="auth-switch"><button data-auth="login">로그인으로</button></div>`;
+  if(mode==="reset") A.innerHTML = head("새 비밀번호", `<b>${esc(pendingEmail)}</b>로 받은 코드와 새 비밀번호를 입력하세요.`) + `
+    <div class="stack"><input id="aCode" class="field" inputmode="numeric" placeholder="인증 코드"><input id="aPw" class="field" type="password" placeholder="새 비밀번호" autocomplete="new-password"></div>
+    <div class="err" id="aErr">${esc(msg||"")}</div><div class="spacer"></div>
+    <button class="btn" id="aGo">비밀번호 바꾸기</button>`;
+  const go = $("#aGo");
+  A.querySelectorAll("input").forEach(i=>i.addEventListener("keydown", e=>{ if(e.key==="Enter") go.click() }));
+  go.onclick = async ()=>{
+    const v = id => ($(id)?.value||"").trim();
+    $("#aErr").textContent = ""; go.disabled = true; const label = go.textContent; go.innerHTML = '<span class="spin"></span>';
+    try{
+      if(mode==="login"){
+        pendingEmail = v("#aEmail");
+        const r = await cog("InitiateAuth", {AuthFlow:"USER_PASSWORD_AUTH", ClientId:CFG.clientId, AuthParameters:{USERNAME:pendingEmail, PASSWORD:$("#aPw").value}});
+        saveAuth(r, pendingEmail); await boot();
+      }
+      if(mode==="signup"){
+        pendingEmail = v("#aEmail");
+        if($("#aPw").value !== $("#aPw2").value) throw new Error("비밀번호가 서로 달라요.");
+        if(!$("#aAgree").checked) throw new Error("안내 내용에 동의해 주세요.");
+        window._pw = $("#aPw").value;
+        await cog("SignUp", {ClientId:CFG.clientId, Username:pendingEmail, Password:$("#aPw").value, UserAttributes:[{Name:"email", Value:pendingEmail}]});
+        authScreen("confirm"); return;
+      }
+      if(mode==="confirm"){
+        await cog("ConfirmSignUp", {ClientId:CFG.clientId, Username:pendingEmail, ConfirmationCode:v("#aCode")});
+        if(window._pw){ const r = await cog("InitiateAuth", {AuthFlow:"USER_PASSWORD_AUTH", ClientId:CFG.clientId, AuthParameters:{USERNAME:pendingEmail, PASSWORD:window._pw}}); window._pw = null; saveAuth(r, pendingEmail); await boot(); }
+        else authScreen("login", "인증이 끝났어요. 로그인해 주세요.");
+        return;
+      }
+      if(mode==="forgot"){ pendingEmail = v("#aEmail"); await cog("ForgotPassword", {ClientId:CFG.clientId, Username:pendingEmail}); authScreen("reset"); return }
+      if(mode==="reset"){ await cog("ConfirmForgotPassword", {ClientId:CFG.clientId, Username:pendingEmail, ConfirmationCode:v("#aCode"), Password:$("#aPw").value}); authScreen("login", "비밀번호를 바꿨어요. 로그인해 주세요."); return }
+    }catch(e){
+      if(e.code==="UserNotConfirmedException"){ authScreen("confirm", "이메일 인증이 아직 안 됐어요."); return }
+      $("#aErr").textContent = e.message; go.disabled = false; go.textContent = label;
+    }
+  };
+}
+document.addEventListener("click", async e=>{
+  const b = e.target.closest("[data-auth]"); if(!b) return;
+  const m = b.dataset.auth;
+  pendingEmail = ($("#aEmail")?.value || pendingEmail).trim();
+  if(m==="resend"){ try{ await cog("ResendConfirmationCode", {ClientId:CFG.clientId, Username:pendingEmail}); toast("코드를 다시 보냈어요") }catch(err){ toast(err.message) } return }
+  authScreen(m);
+});
+
+/* ═════════ 처음 설정 ═════════ */
+function onboardEcampus(fromSettings){
+  show("onboard");
+  $("#onboard").innerHTML = `<div class="progress"><i style="width:33%"></i></div>
+    <div class="eyebrow">1 / 3 · eCampus 연결</div><div class="q" style="margin-top:10px">eCampus 계정을 연결해요</div>
+    <p class="lead" style="margin-bottom:18px">과제·강의·성적·공지를 가져오려면 필요해요.<br>비밀번호는 <b>저장하지 않고</b> 접속 토큰으로 바꿔 암호화해 보관해요.</p>
+    <div class="stack"><input id="eId" class="field" placeholder="eCampus 아이디 (포털 통합아이디)" autocomplete="off" autocapitalize="off"><input id="ePw" class="field" type="password" placeholder="비밀번호" autocomplete="off"></div>
+    <div class="err" id="eErr"></div><div class="spacer"></div>
+    <div class="survey-nav"><button class="btn ghost" id="eSkip">${fromSettings?"취소":"나중에"}</button><button class="btn" id="eGo">연결하기</button></div>`;
+  $("#eSkip").onclick = ()=> fromSettings ? (show("app"), render()) : startSurvey(true);
+  $("#eGo").onclick = async ()=>{
+    const go = $("#eGo"); go.disabled = true; go.innerHTML = '<span class="spin"></span>'; $("#eErr").textContent = "";
+    try{
+      const r = await api("POST", "/me/ecampus", {username:$("#eId").value.trim(), password:$("#ePw").value});
+      $("#ePw").value = "";
+      toast(`${r.fullname||""}님, 연결됐어요. 처음 불러오는 데 1분쯤 걸려요`);
+      await loadMe(true);
+      if(fromSettings){ show("app"); render() } else startSurvey(true);
+    }catch(e){ $("#eErr").textContent = e.message; go.disabled = false; go.textContent = "연결하기" }
+  };
+}
+function onboardNotify(){
+  show("onboard");
+  const topic = ME.topic;
+  $("#onboard").innerHTML = `<div class="progress"><i style="width:100%"></i></div>
+    <div class="eyebrow">3 / 3 · 알림</div><div class="q" style="margin-top:10px">휴대폰 알림을 켜요</div>
+    <p class="lead">무료 앱 <b>ntfy</b>를 설치하고, 아래 내 알림 주소를 구독하면 과제 마감·성적·장학 알림이 와요.</p>
+    ${notifyHowTo(topic)}
+    <div class="spacer"></div>
+    <div class="survey-nav"><button class="btn ghost" id="nTest">테스트</button><button class="btn" id="nDone">시작하기</button></div>`;
+  $("#nTest").onclick = ()=> api("POST","/me/test-push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
+  $("#nDone").onclick = ()=>{ ls.set("onboarded:"+AUTH.email, 1); show("app"); ui.tab="home"; render() };
+}
+function notifyHowTo(topic){
+  return `<ol class="steps" style="margin-top:6px">
+    <li><span>App Store / Play 스토어에서 <b>ntfy</b> 설치</span></li>
+    <li><span>앱에서 <b>+</b> 누르고 아래 주소 입력 후 구독</span></li></ol>
+    <div class="topicbox" id="topicBox">${esc(topic)}</div>
+    <div class="row" style="margin-top:8px"><button class="linkish" data-act="copytopic">주소 복사</button><span class="muted">·</span><a class="linkish" href="${esc((ME.ntfy||"https://ntfy.sh")+"/"+topic)}" target="_blank" rel="noopener">웹에서 열기</a></div>
+    <p class="note">이 주소를 아는 사람은 알림을 볼 수 있으니 공유하지 마세요. 알림에는 점수가 기본으로 표시되지 않아요.</p>`;
+}
+
+/* ═════════ 설문 (내 정보) ═════════ */
+const SURVEY = [
+  {k:"grade", q:"몇 학년이에요?", sub:"학년 조건이 있는 프로그램을 걸러 드려요.", type:"one", opts:[["1",1],["2",2],["3",3],["4",4],["5학년 이상",5]]},
+  {k:"sems", q:"지금까지 몇 학기를 마쳤나요?", sub:"계절학기는 빼고 세어 주세요.", type:"one", opts:[["0",0],["1",1],["2",2],["3",3],["4",4],["5",5],["6",6],["7",7],["8+",8]]},
+  {k:"status", q:"현재 학적 상태는요?", type:"one", opts:[["재학","재학"],["휴학","휴학"],["졸업예정","졸업예정"],["졸업생","졸업생"]]},
+  {k:"nat", q:"내국인인가요, 외국인 유학생인가요?", sub:"외국인 전용·내국인 전용 장학을 구분해요.", type:"one", opts:[["내국인","내국인"],["외국인 유학생","외국인"]]},
+  {k:"major", q:"소속 학과(전공)를 알려 주세요.", sub:"예: 소프트웨어학부, 경영학부", type:"text", ph:"학과 / 전공"},
+  {k:"gpa", q:"직전 학기 평점은요?", sub:"모르면 비워 두세요. 4.5 만점 기준이에요.", type:"num", ph:"예: 3.72", min:0, max:4.5, step:.01},
+  {k:"income", q:"한국장학재단 소득구간을 알고 있나요?", sub:"생활비·면학 장학금 대상 판단에 써요.", type:"one", opts:[["0~2구간",2],["3~4구간",4],["5~6구간",6],["7~8구간",8],["9~10구간",10],["모르겠어요",null]]},
+  {k:"langs", q:"가지고 있는 어학 성적이 있나요?", sub:"해외 프로그램 지원 조건과 비교해요.", type:"multi", opts:[["TOEIC","TOEIC"],["TOEFL","TOEFL"],["IELTS","IELTS"],["OPIc","OPIc"],["JLPT","JLPT"],["HSK","HSK"],["TOPIK","TOPIK"],["없음","없음"]]},
+  {k:"interests", q:"어떤 프로그램에 관심 있나요?", sub:"관심 분야를 먼저 보여 드리고 새 공고를 알려 드려요.", type:"multi", opts:[["장학금","장학"],["교육·비교과","교육"],["해외 프로그램","해외"],["공모전·행사","공모·행사"],["봉사","봉사"]]},
+];
+let sIdx = 0, draft = {}, surveyOnboard = false;
+function startSurvey(onboard){
+  surveyOnboard = !!onboard;
+  draft = Object.assign({langs:[], interests:["장학","교육","해외"]}, profile()||{});
+  sIdx = 0; $("#sheet").classList.add("hidden"); show("survey"); drawSurvey();
+}
+function drawSurvey(){
+  const s = SURVEY[sIdx];
+  $("#sp").style.width = ((sIdx+1)/SURVEY.length*100)+"%";
+  let h = `<div class="eyebrow">${surveyOnboard?"2 / 3 · 내 정보 · ":""}${sIdx+1} / ${SURVEY.length}</div><div class="q" style="margin-top:10px">${s.q}</div>${s.sub?`<p class="lead" style="margin-bottom:6px">${s.sub}</p>`:""}`;
+  if(s.type==="one"||s.type==="multi"){
+    h += `<div class="chips">` + s.opts.map(([l,v],i)=>{
+      const on = s.type==="one" ? (s.k in draft) && draft[s.k]===v : (draft[s.k]||[]).includes(v);
+      return `<button class="chip ${on?"on":""}" data-i="${i}">${esc(l)}</button>`}).join("") + `</div>`;
+  } else {
+    h += `<input class="field" id="sIn" ${s.type==="num"?`type="number" inputmode="decimal" min="${s.min}" max="${s.max}" step="${s.step}"`:'type="text"'} placeholder="${s.ph||""}" value="${esc(draft[s.k]??"")}" style="margin-top:18px">`;
+  }
+  $("#sq").innerHTML = h;
+  $("#sBack").style.visibility = sIdx ? "visible" : "hidden";
+  $("#sNext").textContent = sIdx===SURVEY.length-1 ? "완료" : "다음";
+  $("#sq").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{
+    const v = s.opts[+b.dataset.i][1];
+    if(s.type==="one"){ draft[s.k]=v; drawSurvey(); setTimeout(next,160) }
+    else { let a = draft[s.k]||[]; if(v==="없음") a = a.includes("없음")?[]:["없음"]; else { a = a.filter(x=>x!=="없음"); a = a.includes(v)? a.filter(x=>x!==v) : [...a,v] } draft[s.k]=a; drawSurvey() }
+  });
+  const inp = $("#sIn"); if(inp){ inp.oninput=()=>{ draft[s.k] = s.type==="num" ? (inp.value===""?null:+inp.value) : inp.value.trim() }; inp.onkeydown=e=>{if(e.key==="Enter")next()} }
+}
+async function next(){
+  if(sIdx < SURVEY.length-1){ sIdx++; drawSurvey(); return }
+  ME.doc.profile = draft;
+  try{ await api("PUT","/me/doc",{profile:draft}) }catch(e){ toast(e.message) }
+  if(surveyOnboard) onboardNotify(); else { show("app"); ui.tab = "prog"; render(); toast("내 정보를 저장했어요") }
+}
+$("#sNext").onclick = next;
+$("#sBack").onclick = ()=>{ if(sIdx){ sIdx--; drawSurvey() } };
+
+/* ═════════ 자격 판정 ═════════ */
+function judge(p){
+  const e = p.elig||{}, pr = profile()||{}, ok=[], check=[], no=[];
+  const c3 = (cond, has, good, label)=>{ if(!cond) return; if(!has) check.push(label); else (good?ok:no).push(label) };
+  c3(e.grades?.length, pr.grade!=null, e.grades?.includes(Math.min(pr.grade||0,4)), `${(e.grades||[]).join("·")}학년 대상`);
+  c3(e.min_semesters, pr.sems!=null, pr.sems>=e.min_semesters, `${e.min_semesters}학기 이상 이수`);
+  c3(e.min_gpa, pr.gpa!=null, pr.gpa>=e.min_gpa, `평점 ${e.min_gpa} 이상`);
+  c3(e.income_max!=null, pr.income!=null, pr.income<=e.income_max, `소득 ${e.income_max}구간 이하`);
+  c3(e.nationality, !!pr.nat, pr.nat===e.nationality, `${e.nationality} 대상`);
+  c3(e.enrollment?.length, !!pr.status, e.enrollment?.includes(pr.status), `${(e.enrollment||[]).join("·")} 대상`);
+  if(e.language){ const hit = (pr.langs||[]).find(l=>l!=="없음" && e.language.toUpperCase().includes(l)); check.push(`어학: ${e.language}${hit?` (보유: ${hit}, 점수 확인)`:""}`) }
+  if(e.majors?.length){ const m = pr.major||""; (m && e.majors.some(x=>m.includes(x)||x.includes(m)) ? ok : check).push(`대상: ${e.majors.join(", ")}`) }
+  if(e.notes) check.push(e.notes);
+  const end = isoTs(p.apply_end), start = isoTs(p.apply_start), now = Date.now()/1000;
+  const level = no.length ? "no" : (check.length || !ok.length) ? "check" : "ok";
+  return {ok, check, no, level, label:{ok:"지원 가능", check:"확인 필요", no:"조건 미달"}[level], closed: end && end < now, upcoming: start && start > now, end, start};
+}
+
+/* ═════════ 일정 모음 ═════════ */
+function evTs(ev){ return isoTs(ev.start) }
+function allEvents(){
+  const ev = [], d = D(), interests = profile()?.interests || [];
+  (ME?.events||[]).forEach(e=>{ const t = evTs(e); t && ev.push({kind:"mine", c:`var(--c)`, cls:"ev-"+(e.color||"ink"), ts:t, ref:e}) });
+  const S = "var(--accent)";
+  (d.assignments||[]).forEach(a=>a.due && ev.push({kind:"assign", c:S, ts:a.due, ref:a}));
+  (d.lectures||[]).forEach(l=>l.close && !l.done && ev.push({kind:"lecture", c:S, ts:l.close, ref:l}));
+  (d.deadlines||[]).forEach(x=>ev.push({kind:"due", c:S, ts:x.ts, ref:x}));
+  (d.notices||[]).forEach(n=>ev.push({kind:"notice", c:S, ts:n.ts, ref:n}));
+  (d.grades||[]).filter(g=>g.graded && g.ts && !g.total).forEach(g=>ev.push({kind:"grade", c:S, ts:g.ts, ref:g}));
+  (ME?.programs||[]).forEach(p=>{ const j = judge(p); if(j.end && (marks().saved[p.id] || (j.level!=="no" && interests.includes(p.category)))) ev.push({kind:"prog", c:S, ts:j.end, ref:p}) });
+  return ev;
+}
+
+/* ═════════ 카드 ═════════ */
+let REG = [];
+const reg = (kind, obj) => (REG.push({kind, obj}), REG.length-1);
+const empty = t => `<div class="empty">${t}</div>`;
+function cardAssign(a){
+  const st = {new:"미제출", draft:"임시저장", submitted:"제출 완료", unknown:"상태 확인"}[a.status]||"상태 확인";
+  const now = Date.now()/1000, hot = a.due && a.status!=="submitted" && a.due-now < 3*86400 && a.due > now;
+  return `<button class="card ${a.status==="submitted"?"done":""}" style="--c:var(--c-due)" data-r="${reg("assign",a)}">
+    <div class="b"><div class="meta"><span class="type">과제</span><span>${esc(a.course)}</span></div><div class="title">${esc(a.title)}</div>
+      ${a.guide?.summary?`<div class="desc">${esc(a.guide.summary)}</div>`:""}
+      <div class="meta" style="margin-top:8px"><span class="status st-${a.status}">${st}</span>${a.due?`<span>${fmt(a.due)} 마감</span>`:"<span>마감 없음</span>"}</div></div>
+    <div class="side">${a.due?`<span class="dday ${hot?"hot":""}">${ddayOf(a.due)}</span>`:""}</div></button>`;
+}
+function cardLecture(l){
+  const now = Date.now()/1000, hot = l.close && !l.done && l.close-now < 2*86400 && l.close>now;
+  return `<button class="card ${l.done?"done":""}" style="--c:#7c4dff" data-r="${reg("lecture",l)}">
+    <div class="b"><div class="meta"><span class="type">강의</span><span>${esc(l.course)}</span></div><div class="title">${esc(l.title)}</div>
+      <div class="meta" style="margin-top:8px"><span class="status ${l.done?"st-submitted":"st-new"}">${l.done?"시청 완료":"미시청"}</span>${l.close?`<span>${fmt(l.close)}까지 출석 인정</span>`:""}</div></div>
+    <div class="side">${l.close?`<span class="dday ${hot?"hot":""}">${l.done?"완료":ddayOf(l.close)}</span>`:""}</div></button>`;
+}
+function cardMine(e){
+  const t = evTs(e), allday = e.start.length<=10;
+  return `<button class="card ev-${e.color||"ink"} ${e.done?"done":""}" data-r="${reg("mine",e)}">
+    <div class="b"><div class="meta"><span class="type">내 일정</span>${e.remind!=null?"<span>· 알림</span>":""}</div>
+      <div class="title">${e.done?"<s>":""}${esc(e.title)}${e.done?"</s>":""}</div>
+      <div class="meta" style="margin-top:4px">${allday?fmtD(t)+" 종일":fmt(t)}${e.memo?` · ${esc(e.memo.slice(0,30))}`:""}</div></div></button>`;
+}
+function cardProg(p){
+  const j = judge(p), cls = {ok:"badge-ok", check:"badge-check", no:"badge-no"}[j.level];
+  const hot = j.end && !j.closed && j.end - Date.now()/1000 < 4*86400, M = marks();
+  const tags = (M.applied[p.id]?`<span class="pill" style="--c:var(--ok)">신청 완료</span>`:"") + (M.saved[p.id]?`<span class="pill" style="--c:var(--c-prog)">★ 관심</span>`:"");
+  return `<button class="card ${j.closed||M.applied[p.id]?"done":""}" style="--c:${catColor(p.category)}" data-r="${reg("prog",p)}">
+    <div class="b"><div class="meta"><span class="type">${esc(p.category)}</span><span class="elig ${cls}">${j.closed?"마감":j.upcoming?"접수 예정":j.label}</span>${p.new?'<span class="new">NEW</span>':""}${tags}</div>
+      <div class="title">${esc(p.title)}</div>${p.summary?`<div class="desc">${esc(p.summary)}</div>`:""}
+      ${j.end?`<div class="meta" style="margin-top:8px">신청 ~ ${fmt(j.end)}</div>`:""}</div>
+    <div class="side">${j.end?`<span class="dday ${hot?"hot":""}">${j.closed?"마감":ddayOf(j.end)}</span>`:""}</div></button>`;
+}
+function cardSimple(e){
+  const r = e.ref, label = {notice:"공지", due:"마감", grade:"성적", prog:"신청마감"}[e.kind];
+  const right = e.kind==="grade" ? `<span class="score">${esc(r.grade)}</span>` : (e.kind==="due"||e.kind==="prog") ? `<span class="dday">${ddayOf(e.ts)}</span>` : "";
+  return `<button class="card" style="--c:${e.c}" data-r="${reg(e.kind,r)}"><div class="stripe"></div>
+    <div class="b"><div class="meta"><span class="type">${label}</span>${r.new?'<span class="new">NEW</span>':""}<span>${esc(r.course||r.category||"")}</span></div>
+      <div class="title">${esc(e.kind==="grade"?r.item:r.title)}</div><div class="meta" style="margin-top:4px">${fmt(e.ts)}</div></div>
+    <div class="side">${right}</div></button>`;
+}
+function cardOf(e){ return {assign:cardAssign, lecture:cardLecture, mine:cardMine, prog:cardProg}[e.kind]?.(e.ref) ?? cardSimple(e) }
+
+/* ═════════ 렌더 ═════════ */
+function render(){
+  if(!ME) return;
+  REG = [];
+  const d = D(), now = Date.now()/1000;
+  $("#pageTitle").textContent = {home:"홈", todo:"할 일", prog:"프로그램", study:"학업", notice:"공지"}[ui.tab];
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on", b.dataset.v===ui.tab));
+  ["home","todo","prog","study","notice"].forEach(v=>$("#v-"+v).classList.toggle("hidden", v!==ui.tab));
+  $(".fab").classList.toggle("hidden", !["home","todo"].includes(ui.tab));
+  $("#updated").textContent = d.updated ? "업데이트 " + fmt(d.updated) : (ME.ecampus ? "첫 확인을 기다리는 중…" : "");
+  const st = ME.ecampus?.status;
+  $("#banner").innerHTML = !ME.ecampus ? `<button class="banner" data-act="link">🔗 <span style="flex:1">eCampus를 연결하면 과제·강의·성적을 가져와요</span><b>연결</b></button>`
+    : st==="invalid" ? `<button class="banner" data-act="link">🔌 <span style="flex:1">eCampus 연결이 끊겼어요</span><b>다시 연결</b></button>` : "";
+
+  // 홈 요약
+  const t0 = new Date(); t0.setHours(0,0,0,0); const t1 = t0.getTime()/1000 + 86400;
+  const dueToday = (d.assignments||[]).filter(a=>a.status!=="submitted" && a.due>now && a.due<t1).length
+    + (d.lectures||[]).filter(l=>!l.done && l.close>now && l.close<t1).length
+    + (ME.events||[]).filter(e=>!e.done && evTs(e)>=t0.getTime()/1000 && evTs(e)<t1).length;
+  const lecLeft = (d.lectures||[]).filter(l=>!l.done && (!l.close || l.close>now)).length;
+  const okProg = (ME.programs||[]).filter(p=>{ const j = judge(p); return j.level==="ok" && !j.closed }).length;
+  $("#todayBox").innerHTML = `<button class="${dueToday?"hot":""}" data-go="todo"><b>${dueToday}</b><span>오늘 마감</span></button>
+    <button class="${lecLeft?"hot":""}" data-go="todo" data-tf2="강의"><b>${lecLeft}</b><span>미시청 강의</span></button>
+    <button class="${okProg?"ok":""}" data-go="prog"><b>${okProg}</b><span>지원 가능</span></button>`;
+
+  // 홈
+  const evs = allEvents(), byDay = {};
+  evs.forEach(e=>{ const k = ymd(T(e.ts)); (byDay[k]=byDay[k]||[]).push(e) });
+  $("#monthTitle").textContent = `${view.getFullYear()}년 ${view.getMonth()+1}월`;
+  const start = new Date(view); start.setDate(1 - view.getDay());
+  const weeks = Math.ceil((view.getDay() + new Date(view.getFullYear(), view.getMonth()+1, 0).getDate())/7);
+  let g = ""; const today = ymd(new Date());
+  for(let i=0;i<weeks*7;i++){
+    const dd = new Date(start); dd.setDate(start.getDate()+i);
+    const k = ymd(dd), list = byDay[k]||[];
+    const dots = [...new Map(list.map(e=>[e.kind==="mine"?"mine":"school", e])).values()];
+    g += `<button class="day ${dd.getMonth()!==view.getMonth()?"out":""} ${dd.getDay()===0?"sun":""} ${k===today?"today":""} ${k===selected?"sel":""}" data-d="${k}"><span class="n">${dd.getDate()}</span><span class="dots">${dots.map(e=>`<i class="${e.cls||""}" style="background:${e.c}"></i>`).join("")}</span></button>`;
+  }
+  $("#grid").innerHTML = g;
+  const sd = new Date(selected+"T00:00");
+  $("#dayTitle").textContent = `${sd.getMonth()+1}월 ${sd.getDate()}일 ${W[sd.getDay()]}요일`;
+  $("#dayList").innerHTML = (byDay[selected]||[]).sort((a,b)=>(a.kind==="mine"?0:1)-(b.kind==="mine"?0:1) || a.ts-b.ts).map(cardOf).join("") || empty("일정이 없는 날이에요");
+  const week = [
+    ...(ME.events||[]).filter(e=>!e.done && evTs(e)>=now-3600 && evTs(e)<now+7*86400).map(e=>({ts:evTs(e), h:cardMine(e)})),
+    ...(d.assignments||[]).filter(a=>a.due>now && a.due<now+7*86400 && a.status!=="submitted").map(a=>({ts:a.due, h:cardAssign(a)})),
+    ...(d.lectures||[]).filter(l=>!l.done && l.close>now && l.close<now+7*86400).map(l=>({ts:l.close, h:cardLecture(l)})),
+    ...(d.deadlines||[]).filter(x=>x.ts>now && x.ts<now+7*86400).map(x=>({ts:x.ts, h:cardSimple({kind:"due",c:"var(--c-due)",ts:x.ts,ref:x})})),
+  ].sort((a,b)=>a.ts-b.ts);
+  $("#weekList").innerHTML = week.map(x=>x.h).join("") || empty("이번 주에 남은 할 일이 없어요 🎉");
+  const interests = profile()?.interests || [];
+  const hp = (ME.programs||[]).map(p=>({p, j:judge(p)})).filter(x=>!x.j.closed && x.j.level!=="no" && interests.includes(x.p.category))
+    .sort((a,b)=>(a.j.level==="ok"?0:1)-(b.j.level==="ok"?0:1) || (a.j.end||9e12)-(b.j.end||9e12)).slice(0,3);
+  $("#homeProg").innerHTML = hp.map(x=>cardProg(x.p)).join("") || empty(profile() ? "지금 조건에 맞는 모집 공고가 없어요" : "내 정보를 입력하면 맞춤 프로그램을 보여 드려요");
+
+  // 할 일
+  const TF = ["진행 중","강의","내 일정","제출 완료","지난 과제"];
+  $("#todoFilters").innerHTML = TF.map(f=>`<button class="f ${ui.todoF===f?"on":""}" data-tf="${f}">${f}</button>`).join("");
+  let tl = "";
+  if(ui.todoF==="진행 중"){
+    const items = [
+      ...(d.assignments||[]).filter(a=>a.status!=="submitted" && (!a.due || a.due>now || (a.cutoff && a.cutoff>now))).map(a=>({ts:a.due||9e12, h:cardAssign(a)})),
+      ...(d.lectures||[]).filter(l=>!l.done && (!l.close || l.close>now)).map(l=>({ts:l.close||9e12, h:cardLecture(l)})),
+      ...(ME.events||[]).filter(e=>!e.done && evTs(e)>=now-86400).map(e=>({ts:evTs(e), h:cardMine(e)})),
+    ].sort((a,b)=>a.ts-b.ts);
+    tl = items.map(x=>x.h).join("") || empty("남은 할 일이 없어요");
+  } else if(ui.todoF==="강의"){
+    const byC = {}; (d.lectures||[]).forEach(l=>(byC[l.course]=byC[l.course]||[]).push(l));
+    tl = Object.entries(byC).map(([c,arr])=>{ const left = arr.filter(l=>!l.done).length;
+      return `<div class="sec"><h3>${esc(c)}</h3><span class="more">${left?`미시청 ${left}개`:"모두 완료"}</span></div>` + arr.sort((a,b)=>(a.close||9e12)-(b.close||9e12)).map(cardLecture).join("") }).join("")
+      || empty("진도 확인이 필요한 온라인 강의가 없어요");
+  } else if(ui.todoF==="내 일정"){
+    const evsM = (ME.events||[]).slice().sort((a,b)=>evTs(b)-evTs(a));
+    const up = evsM.filter(e=>evTs(e)>=now-86400).reverse(), past = evsM.filter(e=>evTs(e)<now-86400);
+    tl = (up.map(cardMine).join("") || empty("예정된 내 일정이 없어요")) + (past.length?`<div class="sec"><h3>지난 일정</h3></div>`+past.slice(0,30).map(cardMine).join(""):"");
+  } else {
+    let al = (d.assignments||[]).slice();
+    al = ui.todoF==="제출 완료" ? al.filter(a=>a.status==="submitted") : al.filter(a=>a.due && a.due<=now);
+    al.sort((a,b)=>(b.due||0)-(a.due||0));
+    tl = al.map(cardAssign).join("") || empty("해당하는 과제가 없어요");
+  }
+  $("#todoList").innerHTML = tl;
+
+  // 프로그램
+  const pr = profile();
+  $("#profStrip").innerHTML = pr ? `<span style="flex:1"><b>${pr.grade?pr.grade+"학년":""} ${esc(pr.status||"")}</b> · ${esc(pr.major||"학과 미입력")} · 평점 ${pr.gpa??"-"} · 소득 ${pr.income!=null?pr.income+"구간 이하":"모름"}</span><span class="muted">수정</span>` : `<span style="flex:1"><b>내 정보를 입력하면</b> 지원 가능 여부를 알려 드려요</span><span class="muted">시작</span>`;
+  const cats = ["전체","장학","교육","해외","공모·행사","봉사","관심"], M = marks();
+  const progs = ME.programs||[];
+  const cnt = c => progs.filter(p=>(c==="전체"||p.category===c||(c==="관심"&&M.saved[p.id])) && !(ui.hideClosed && judge(p).closed)).length;
+  $("#progFilters").innerHTML = cats.map(c=>`<button class="f ${ui.progCat===c?"on":""}" data-pc="${c}">${c==="관심"?"★ 관심":c} <span style="opacity:.55">${cnt(c)}</span></button>`).join("");
+  $("#onlyOk").classList.toggle("on", ui.onlyOk); $("#hideClosed").classList.toggle("on", ui.hideClosed);
+  let pl = progs.map(p=>({p, j:judge(p)}));
+  if(ui.progCat==="관심") pl = pl.filter(x=>M.saved[x.p.id]); else if(ui.progCat!=="전체") pl = pl.filter(x=>x.p.category===ui.progCat);
+  if(ui.onlyOk) pl = pl.filter(x=>x.j.level==="ok");
+  if(ui.hideClosed) pl = pl.filter(x=>!x.j.closed);
+  const rank = x => (x.j.closed?3:0) + ({ok:0,check:1,no:2}[x.j.level]) + (interests.includes(x.p.category)?0:.5);
+  pl.sort((a,b)=>rank(a)-rank(b) || (a.j.end||9e12)-(b.j.end||9e12));
+  $("#progList").innerHTML = pl.map(x=>cardProg(x.p)).join("") || empty("조건에 맞는 프로그램이 없어요");
+
+  // 학업
+  document.querySelectorAll("#studySeg button").forEach(b=>b.classList.toggle("on", b.dataset.ss===ui.study));
+  $("#studyBody").innerHTML = ui.study==="grade" ? studyGrades() : ui.study==="target" ? studyTarget() : studyGrad();
+
+  // 공지
+  $("#noticeList").innerHTML = (d.notices||[]).slice().sort((a,b)=>b.ts-a.ts).map(n=>cardSimple({kind:"notice",c:"var(--c-notice)",ts:n.ts,ref:n})).join("") || empty(ME.ecampus ? "최근 공지가 없어요" : "eCampus를 연결하면 강좌 공지가 보여요");
+
+  // 배지
+  const bd = (id,n)=>{ $(id).textContent=n; $(id).classList.toggle("hidden",!n) };
+  bd("#bT", (d.assignments||[]).filter(a=>a.status!=="submitted" && a.due>now && a.due<now+2*86400).length + (d.lectures||[]).filter(l=>!l.done && l.close>now && l.close<now+2*86400).length);
+  bd("#bP", progs.filter(p=>p.new && interests.includes(p.category) && judge(p).level!=="no").length);
+  bd("#bN", (d.notices||[]).filter(n=>n.new).length);
+  bd("#bG", (d.grades||[]).filter(n=>n.new).length);
+}
+
+/* ═════════ 학업: 성적 ═════════ */
+function courseGroups(){
+  const by = {}; (D().grades||[]).forEach(g=>{ (by[g.courseid] ||= {id:g.courseid, name:g.course, items:[], total:null}); g.total ? by[g.courseid].total = g : by[g.courseid].items.push(g) });
+  return Object.values(by);
+}
+function studyGrades(){
+  const groups = courseGroups();
+  if(!groups.length) return `<div style="margin-top:12px">${empty(ME.ecampus?"아직 등록된 성적이 없어요":"eCampus를 연결하면 성적이 보여요")}</div>`;
+  return groups.map(c=>`<div class="sec"><h3>${esc(c.name)}</h3>${c.total?.graded?`<span class="more">총점 ${esc(c.total.grade)}</span>`:""}</div>` +
+    c.items.filter(g=>g.graded).map(g=>cardSimple({kind:"grade",c:"var(--c-grade)",ts:g.ts||D().updated,ref:g})).join("") +
+    (c.items.some(g=>!g.graded)?`<p class="note" style="margin:0 4px 6px">미채점: ${c.items.filter(g=>!g.graded).map(g=>esc(g.item)).join(", ")}</p>`:"")).join("");
+}
+
+/* ═════════ 학업: 목표 학점 계산기 ═════════ */
+function calcCourse(c){
+  const tg = (doc().targets ||= {})[c.id] || {};
+  const w = g => { const o = tg.weights?.[g.id]; return o!=null ? o/100 : (g.weight!=null ? g.weight : null) };
+  const items = c.items.filter(g=>g.max>0 || !g.graded);
+  const missingW = items.some(g=>w(g)==null);
+  let earned=0, doneW=0, remW=0;
+  items.forEach(g=>{ const ww = w(g) ?? 0; if(g.graded && g.raw!=null && g.max){ earned += ww*(g.raw-(g.min||0))/(g.max-(g.min||0)); doneW += ww } else if(!g.graded) remW += ww });
+  const totalW = doneW+remW || 1, target = tg.target ?? 90;
+  const cur = doneW ? earned/doneW*100 : null;
+  const need = remW ? ((target/100)*totalW - earned)/remW*100 : null;
+  const maxPossible = (earned+remW)/totalW*100;
+  return {items, w, missingW, earned, doneW, remW, totalW, target, cur, need, maxPossible};
+}
+function studyTarget(){
+  const groups = courseGroups();
+  if(!groups.length) return `<div style="margin-top:12px">${empty(ME.ecampus?"성적 항목이 아직 없어요":"eCampus를 연결하면 과목별 목표 점수를 계산해 드려요")}</div>`;
+  return `<p class="note" style="margin:10px 4px 6px">목표 점수(100점 환산)를 정하면 남은 평가에서 평균 몇 점이 필요한지 계산해요. 비중이 비어 있으면 강의계획서를 보고 직접 입력하세요. 상대평가 과목은 실제 학점과 다를 수 있어요.</p>` +
+  groups.map(targetBox).join("");
+}
+function targetBox(c){
+    const r = calcCourse(c);
+    let msg, cls = "";
+    if(r.missingW) { msg = "비중(%)이 비어 있는 항목이 있어요. 강의계획서를 보고 채워 주세요."; cls = "bad" }
+    else if(r.remW<=0) { msg = `모든 평가가 끝났어요. 최종 환산 점수는 약 ${r.cur?.toFixed(1)}점이에요.`; cls = r.cur>=r.target ? "good" : "" }
+    else if(r.need<=0) { msg = `이미 목표를 넘었어요! 남은 평가를 0점 받아도 ${r.target}점 이상이에요.`; cls = "good" }
+    else if(r.need>100) { msg = `남은 평가를 모두 만점 받아도 최대 ${r.maxPossible.toFixed(1)}점이라 ${r.target}점은 어려워요.`; cls = "bad" }
+    else msg = `남은 평가(비중 ${(r.remW/r.totalW*100).toFixed(0)}%)에서 평균 <b>${r.need.toFixed(1)}점</b> 이상 받으면 돼요.`;
+    return `<div class="box" id="tg-${c.id}"><div class="row" style="justify-content:space-between"><h5>${esc(c.name)}</h5><span class="muted" style="font-size:13px">현재 ${r.cur!=null?r.cur.toFixed(1)+"점":"-"}</span></div>
+      <div class="preset">${[95,90,85,80,70].map(v=>`<button class="${r.target===v?"on":""}" data-target="${c.id}" data-v="${v}">${v}점</button>`).join("")}</div>
+      <div class="need ${cls}">목표 ${r.target}점 → ${msg}</div>
+      <div style="margin-top:10px">${r.items.map(g=>`<div class="itemrow"><span>${esc(g.item)}</span><span class="muted">${g.graded?`${g.raw??"-"}/${g.max??"-"}`:"미채점"}</span>
+        <input class="w" inputmode="decimal" data-weight="${c.id}" data-item="${g.id}" value="${r.w(g)!=null?+(r.w(g)*100).toFixed(1):""}" placeholder="%" aria-label="${esc(g.item)} 비중"></div>`).join("")}</div></div>`;
+}
+
+/* ═════════ 학업: 졸업 요건 ═════════ */
+const GCATS = ["교양필수","교양선택","전공기초","전공필수","전공선택","일반선택"];
+function grad(){ return (doc().grad ||= {req:null, courses:[]}) }
+function studyGrad(){
+  const G = grad();
+  if(!G.req) return `<div class="box" style="margin-top:12px"><h5>졸업 요건을 설정해 주세요</h5><p class="note">학과 교육과정표나 ON국민 > 졸업사정조회에서 영역별 필요 학점을 확인해 한 번만 입력하면 돼요.</p><button class="btn" style="margin-top:12px" data-act="gradreq">요건 입력하기</button></div>`;
+  const sum = (cat, status) => G.courses.filter(c=>(!cat||c.cat===cat) && (!status||c.status===status)).reduce((s,c)=>s+(+c.credit||0),0);
+  const total = G.req["총 학점"]||130, done = sum(null,"done"), now = sum(null,"now");
+  const unk = G.courses.filter(c=>c.cat==="미분류").length;
+  let h = `<div class="box" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h5>졸업까지</h5><button class="linkish" data-act="gradreq">요건 수정</button></div>
+    <div class="kpi"><b>${Math.max(0,total-done-now)}</b><span class="muted">학점 남음 · ${done} 이수 + ${now} 수강 중 / ${total}</span></div>
+    <div class="bar"><i class="done" style="width:${Math.min(100,done/total*100)}%"></i><i class="now" style="width:${Math.min(100-done/total*100,now/total*100)}%"></i></div>
+    ${GCATS.filter(c=>G.req[c]).map(c=>{ const dn = sum(c,"done"), nw = sum(c,"now"), rq = G.req[c], left = Math.max(0,rq-dn-nw);
+      return `<div class="catrow"><div class="h"><span>${c}</span><span>${dn+nw}/${rq}${left?` · <b style="color:var(--c-due)">${left} 남음</b>`:" · ✓"}</span></div><div class="bar" style="height:7px"><i class="done" style="width:${Math.min(100,dn/rq*100)}%"></i><i class="now" style="width:${Math.min(100-dn/rq*100,nw/rq*100)}%"></i></div></div>` }).join("")}
+    ${unk?`<div class="need bad">분류하지 않은 과목이 ${unk}개 있어요. 아래 목록에서 영역을 정해 주세요.</div>`:""}</div>`;
+  h += `<div class="sec"><h3>이수 과목 ${G.courses.length}개</h3><div class="row"><button class="more linkish" data-act="gradimport">eCampus에서 불러오기</button><button class="more linkish" data-act="gradadd">+ 추가</button></div></div>`;
+  h += G.courses.length ? `<div class="box" style="padding:4px 14px">` + G.courses.map((c,i)=>`<button class="crow" data-gc="${i}"><span style="flex:1">${esc(c.name)}</span><span class="muted" style="font-size:13px">${c.credit}학점${c.status==="now"?" · 수강 중":""}</span><span class="tag ${c.cat==="미분류"?"unk":""}">${esc(c.cat)}</span></button>`).join("") + `</div>`
+    : empty("eCampus 수강 이력을 불러오거나 직접 추가하세요");
+  return h;
+}
+function saveDoc(part){
+  saveDoc.p = Object.assign(saveDoc.p||{}, part); clearTimeout(saveDoc.t);
+  saveDoc.t = setTimeout(()=>{ const body = saveDoc.p; saveDoc.p = null; api("PUT","/me/doc",body).catch(e=>toast(e.message)) }, 500);
+}
+addEventListener("pagehide", ()=>{ if(saveDoc.p && AUTH) fetch("/api/me/doc",{method:"PUT",keepalive:true,headers:{"Authorization":"Bearer "+AUTH.id,"Content-Type":"application/json"},body:JSON.stringify(saveDoc.p)}) });
+function gradReqSheet(){
+  const G = grad(), r = G.req || {"총 학점":130};
+  sheet(`<div class="sh-title">졸업 요건</div><p class="note" style="margin-top:0">영역별 필요 학점을 입력하세요. 없는 영역은 비워 두면 돼요.</p>
+    <div class="form"><label>총 졸업 학점</label><input class="field" id="rq-총 학점" inputmode="numeric" value="${r["총 학점"]??""}">
+    <div class="two">${GCATS.map(c=>`<div><label>${c}</label><input class="field" id="rq-${c}" inputmode="numeric" value="${r[c]??""}"></div>`).join("")}</div></div>
+    <button class="btn" style="margin-top:20px" data-act="gradreqsave">저장</button>`);
+}
+function gradCourseSheet(i){
+  const G = grad(), c = i==null ? {name:"", cat:"전공선택", credit:3, status:"done"} : G.courses[i];
+  sheet(`<div class="sh-title">${i==null?"과목 추가":"과목 수정"}</div><div class="form">
+    <label>과목명</label><input class="field" id="gcName" value="${esc(c.name)}">
+    <label>영역</label><div class="chips" style="margin:0" id="gcCat">${[...GCATS,"미분류"].map(x=>`<button class="chip ${c.cat===x?"on":""}" data-v="${x}">${x}</button>`).join("")}</div>
+    <label>학점</label><div class="chips" style="margin:0" id="gcCr">${[1,2,3,4].map(x=>`<button class="chip ${+c.credit===x?"on":""}" data-v="${x}">${x}</button>`).join("")}</div>
+    <label>상태</label><div class="chips" style="margin:0" id="gcSt">${[["done","이수 완료"],["now","수강 중"]].map(([v,l])=>`<button class="chip ${c.status===v?"on":""}" data-v="${v}">${l}</button>`).join("")}</div></div>
+    <div class="actions">${i!=null?`<button class="btn ghost danger" data-act="gcdel" data-i="${i}">삭제</button>`:"<span></span>"}<button class="btn" data-act="gcsave" data-i="${i??""}">저장</button></div>`);
+  ["#gcCat","#gcCr","#gcSt"].forEach(id=>$(id).onclick = e=>{ const b = e.target.closest(".chip"); if(!b) return; $(id).querySelectorAll(".chip").forEach(x=>x.classList.toggle("on", x===b)) });
+}
+
+/* ═════════ 개인 일정 ═════════ */
+const REMINDS = [["없음",null],["정시",0],["10분 전",10],["30분 전",30],["1시간 전",60],["하루 전",1440]];
+const COLORS = ["ink","blue","gray"];
+function eventSheet(ev){
+  const e = ev || {title:"", start:selected+"T09:00", remind:30, color:"ink", memo:""};
+  const allday = e.start.length<=10, date = e.start.slice(0,10), time = allday ? "09:00" : e.start.slice(11,16);
+  sheet(`<div class="sh-title">${ev?"일정 수정":"새 일정"}</div><div class="form">
+    <label>제목</label><input class="field" id="evTitle" value="${esc(e.title)}" placeholder="예: 스터디, 알바, 상담" maxlength="80">
+    <div class="two"><div><label>날짜</label><input class="field" id="evDate" type="date" value="${date}"></div><div><label>시간</label><input class="field" id="evTime" type="time" value="${time}" ${allday?"disabled":""}></div></div>
+    <div class="swrow" style="border:0;padding-bottom:0"><span>종일</span><button class="sw ${allday?"on":""}" id="evAllday" aria-label="종일"></button></div>
+    <label>알림</label><div class="chips" style="margin:0" id="evRemind">${REMINDS.map(([l,v])=>`<button class="chip ${e.remind===v?"on":""}" data-v="${v}">${l}</button>`).join("")}</div>
+    <label>색상</label><div class="row" id="evColor">${COLORS.map(c=>`<button class="ev-${c}" data-v="${c}" aria-label="${c}" style="width:32px;height:32px;border-radius:50%;background:var(--c);outline:${e.color===c?"3px solid var(--soft2)":"none"};outline-offset:2px"></button>`).join("")}</div>
+    <label>메모</label><input class="field" id="evMemo" value="${esc(e.memo||"")}" placeholder="장소, 준비물 등" maxlength="500"></div>
+    <div class="actions">${ev?`<button class="btn ghost danger" data-act="evdel" data-id="${ev.id}">삭제</button>`:"<span></span>"}<button class="btn" data-act="evsave" data-id="${ev?.id||""}">저장</button></div>
+    ${ev?`<button class="linkbtn" data-act="evdone" data-id="${ev.id}"><span>${ev.done?"완료 취소":"✓ 완료로 표시"}</span><span class="muted">→</span></button>`:""}
+    <p class="note">알림은 ntfy 앱으로 와요 (최대 5분 오차).</p>`);
+  let sel = {remind:e.remind, color:e.color||"ink"};
+  $("#evAllday").onclick = ()=>{ $("#evAllday").classList.toggle("on"); $("#evTime").disabled = $("#evAllday").classList.contains("on") };
+  $("#evRemind").onclick = x=>{ const b = x.target.closest(".chip"); if(!b) return; sel.remind = b.dataset.v==="null"?null:+b.dataset.v; $("#evRemind").querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b)) };
+  $("#evColor").onclick = x=>{ const b = x.target.closest("button"); if(!b) return; sel.color = b.dataset.v; $("#evColor").querySelectorAll("button").forEach(c=>c.style.outline = c===b?"3px solid var(--soft2)":"none") };
+  eventSheet.sel = sel;
+}
+async function saveEvent(id){
+  const allday = $("#evAllday").classList.contains("on"), date = $("#evDate").value;
+  const body = {id: id||undefined, title:$("#evTitle").value.trim(), start: allday ? date : `${date}T${$("#evTime").value||"09:00"}`,
+    remind: eventSheet.sel.remind, color: eventSheet.sel.color, memo: $("#evMemo").value.trim(),
+    done: id ? !!ME.events.find(e=>e.id===id)?.done : false};
+  try{
+    const saved = await api("POST","/me/events", body);
+    ME.events = (ME.events||[]).filter(e=>e.id!==saved.id).concat(saved);
+    selected = saved.start.slice(0,10); $("#sheet").classList.add("hidden"); render(); toast("일정을 저장했어요");
+  }catch(e){ toast(e.message) }
+}
+
+/* ═════════ 상세 시트 ═════════ */
+function sheet(html){ $("#sheetBody").innerHTML = html; $("#sheet").classList.remove("hidden"); $("#sheet .panel").scrollTop = 0 }
+function origBlock(text, label="원문 보기"){
+  return text ? `<div class="block"><button class="linkbtn" data-toggle="orig"><span>${label}</span><span class="muted">펼치기</span></button><div class="orig hidden" style="margin-top:8px">${esc(text)}</div></div>` : "";
+}
+function openAssign(a){
+  const gd = a.guide||{}, st = {new:"미제출", draft:"임시저장", submitted:"제출 완료", unknown:"상태 확인"}[a.status]||"상태 확인";
+  let h = `<div class="meta"><span class="status st-${a.status}">${st}</span><span>${esc(a.course)}</span></div><div class="sh-title">${esc(a.title)}</div>
+    <dl class="kv"><dt>마감</dt><dd>${a.due?fmt(a.due)+` <span class="muted">· ${ddayOf(a.due)}</span>`:"없음"}</dd>
+      ${a.cutoff && a.cutoff>a.due?`<dt>늦은 제출</dt><dd>${fmt(a.cutoff)}까지</dd>`:""}
+      ${a.opens && a.opens>Date.now()/1000?`<dt>제출 시작</dt><dd>${fmt(a.opens)}</dd>`:""}
+      <dt>제출 형식</dt><dd>${esc(gd.format||a.format)}</dd></dl>
+    <div class="block"><h4>요약 ${gd._ai?'<span class="aitag">AI 요약</span>':'<span class="aitag" style="color:var(--sub);background:var(--soft)">자동 정리</span>'}</h4><div class="summary">${esc(gd.summary||"과제 설명을 확인해 주세요.")}</div></div>`;
+  if(gd.steps?.length) h += `<div class="block"><h4>이렇게 진행하세요</h4><ol class="steps">${gd.steps.map(s=>`<li><span>${esc(s)}</span></li>`).join("")}</ol></div>`;
+  if(gd.cautions?.length) h += `<div class="block"><h4>주의할 점</h4><ul class="cautions" style="padding-left:18px;margin:0">${gd.cautions.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`;
+  if(a.related?.length) h += `<div class="block"><h4>관련 공지</h4>${a.related.map(n=>`<button class="rel" data-toggle="rel"><div class="meta">${fmtD(n.ts)}</div><div class="title" style="margin-top:2px">${esc(n.title)}</div><div class="orig">${esc(n.body)}</div></button>`).join("")}</div>`;
+  h += origBlock(a.intro, "과제 원문 보기");
+  if(a.files?.length) h += `<div class="block"><h4>첨부파일</h4>${a.files.map(f=>`<a class="linkbtn" href="${esc(f.url)}" target="_blank" rel="noopener"><span>📎 ${esc(f.name)}</span><span class="muted">열기</span></a>`).join("")}</div>`;
+  h += `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:22px" href="${esc(a.url)}" target="_blank" rel="noopener">이캠퍼스 제출 페이지 열기</a>`;
+  sheet(h);
+}
+function openLecture(l){
+  sheet(`<div class="meta"><span class="lec">온라인 강의</span><span>${esc(l.course)}</span></div><div class="sh-title">${esc(l.title)}</div>
+    <dl class="kv"><dt>상태</dt><dd>${l.done?"✓ 시청 완료":"미시청 (진도 미달)"}</dd>${l.opens?`<dt>시작</dt><dd>${fmt(l.opens)}</dd>`:""}${l.close?`<dt>출석 인정</dt><dd>${fmt(l.close)}까지 <span class="muted">· ${ddayOf(l.close)}</span></dd>`:""}${l.section?`<dt>주차</dt><dd>${esc(l.section)}</dd>`:""}</dl>
+    ${!l.done?`<div class="need bad" style="margin-top:18px">기한 안에 끝까지 시청해야 출석으로 인정돼요. 배속·건너뛰기는 진도에 반영되지 않을 수 있어요.</div>`:""}
+    <a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:22px" href="${esc(l.url)}" target="_blank" rel="noopener">이캠퍼스에서 강의 보기</a>`);
+}
+function openProg(p){
+  const j = judge(p), M = marks(), color = {ok:"var(--ok)", check:"var(--check)", no:"#9a9aa3"}[j.level];
+  let h = `<div class="meta"><span class="pill" style="--c:${catColor(p.category)}">${esc(p.category)}</span><span>${esc(p.board)}</span>${p.new?'<span class="new">NEW</span>':""}</div>
+    <div class="sh-title">${esc(p.title)}</div>
+    <dl class="kv"><dt>신청기간</dt><dd>${j.start?fmt(j.start)+" ~ ":""}${j.end?fmt(j.end)+` <span class="muted">· ${j.closed?"마감":ddayOf(j.end)}</span>`:"원문 확인"}</dd>${p.benefit?`<dt>혜택</dt><dd>${esc(p.benefit)}</dd>`:""}</dl>`;
+  if(p.summary) h += `<div class="block"><h4>요약 ${p.ai?'<span class="aitag">AI 요약</span>':""}</h4><div class="summary">${esc(p.summary)}</div></div>`;
+  h += `<div class="block"><h4>나의 지원 자격 · <span style="color:${color}">${j.label}</span></h4><ul class="checks">`
+    + j.ok.map(x=>`<li><span class="i" style="color:var(--ok)">✓</span>${esc(x)}</li>`).join("")
+    + j.no.map(x=>`<li><span class="i" style="color:#e5484d">✕</span>${esc(x)}</li>`).join("")
+    + j.check.map(x=>`<li><span class="i" style="color:var(--check)">?</span>${esc(x)}</li>`).join("")
+    + (!j.ok.length&&!j.no.length&&!j.check.length?`<li><span class="i" style="color:var(--check)">?</span>대상 조건을 자동으로 찾지 못했어요. 원문을 확인해 주세요.</li>`:"")
+    + `</ul>${profile()?"":`<button class="linkbtn" data-act="survey"><span>내 정보 입력하고 자격 확인하기</span><span class="muted">→</span></button>`}</div>`;
+  if(p.how?.length) h += `<div class="block"><h4>신청 방법</h4><ol class="steps">${p.how.map(s=>`<li><span>${esc(s)}</span></li>`).join("")}</ol></div>`;
+  if(p.documents?.length) h += `<div class="block"><h4>제출 서류</h4><ul class="cautions" style="padding-left:18px;margin:0">${p.documents.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`;
+  h += `<div class="actions"><button class="btn ghost" data-act="save" data-id="${p.id}">${M.saved[p.id]?"★ 관심 해제":"☆ 관심 등록"}</button><button class="btn ghost" data-act="applied" data-id="${p.id}">${M.applied[p.id]?"신청 완료 취소":"✓ 신청 완료"}</button></div>`;
+  h += origBlock(p.body, "공지 원문 보기") + `<a class="linkbtn" href="${esc(p.url)}" target="_blank" rel="noopener"><span>학교 홈페이지에서 열기</span><span class="muted">↗</span></a>`;
+  sheet(h);
+}
+function openSimple(kind, r){
+  let h = `<div class="meta"><span>${{notice:"공지",grade:"성적",due:"마감"}[kind]} · ${esc(r.course)}</span></div><div class="sh-title">${esc(kind==="grade"?r.item:r.title)}</div><div class="meta">${r.ts?fmt(r.ts):""}${r.author?" · "+esc(r.author):""}</div>`;
+  if(kind==="grade") h += `<div style="font-size:40px;font-weight:800;letter-spacing:-.04em;margin-top:18px">${esc(r.grade)}<span style="font-size:15px;color:var(--sub);font-weight:500;letter-spacing:0"> ${esc(r.range||"")} ${r.percent?"· "+esc(r.percent):""}</span></div>`;
+  if(r.body) h += `<div class="orig" style="margin-top:18px">${esc(r.body)}</div>`;
+  if(r.url) h += `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:22px" href="${esc(r.url)}" target="_blank" rel="noopener">이캠퍼스에서 열기</a>`;
+  sheet(h);
+}
+function openMe(){
+  const s = doc().settings || {}, ec = ME.ecampus;
+  const sw = (k, label, sub) => `<div class="swrow"><span>${label}${sub?`<small>${sub}</small>`:""}</span><button class="sw ${s[k]?"on":""}" data-set="${k}" aria-label="${label}"></button></div>`;
+  sheet(`<div class="sh-title">내 정보</div><p class="muted" style="margin:0">${esc(ME.email)}</p>
+    <div class="block"><h4>eCampus</h4>${ec?`<div class="swrow"><span><span class="status-dot" style="background:${ec.status==="ok"?"var(--ok)":ec.status==="invalid"?"#e5484d":"var(--check)"}"></span>${esc(ec.fullname||ec.username)} <span class="muted">(${esc(ec.username)})</span><small>${ec.status==="invalid"?"연결이 끊겼어요. 다시 연결해 주세요.":"연결됨"}</small></span><button class="linkish" data-act="link">다시 연결</button></div><button class="linkbtn" data-act="unlink"><span class="danger">eCampus 연결 해제</span><span class="muted">→</span></button>`:`<button class="linkbtn" data-act="link"><span>eCampus 연결하기</span><span class="muted">→</span></button>`}</div>
+    <div class="block"><h4>나의 학적·관심 정보</h4><button class="linkbtn" data-act="survey"><span>${profile()?`${profile().grade||"-"}학년 · ${esc(profile().major||"학과 미입력")}`:"내 정보 입력하기"}</span><span class="muted">수정 →</span></button></div>
+    <div class="block"><h4>알림</h4>
+      ${sw("brief","아침 브리핑","매일 오전 8시, 오늘 마감·일정 요약")}
+      ${sw("assign_alert","과제 마감 알림","미제출 과제 24시간·3시간 전")}
+      ${sw("lecture_alert","강의 출석 알림","안 들은 온라인 강의 마감 24시간·3시간 전")}
+      ${sw("show_grade","성적 알림에 점수 표시","끄면 '성적이 등록됐어요'만 와요")}
+      <div class="swrow"><span>새 프로그램 알림</span><span></span></div>
+      <div class="chips" style="margin:0 0 6px" id="progAlert">${[["eligible","지원 가능한 것"],["interest","관심 분야 전부"],["off","끄기"]].map(([v,l])=>`<button class="chip ${s.program_alert===v?"on":""}" data-v="${v}">${l}</button>`).join("")}</div>
+    </div>
+    <div class="block"><h4>알림 받는 곳 (ntfy)</h4>${notifyHowTo(ME.topic)}<button class="linkbtn" data-act="testpush"><span>테스트 알림 보내기</span><span class="muted">→</span></button></div>
+    <div class="block"><button class="linkbtn" data-act="logout"><span>로그아웃</span><span class="muted">→</span></button><button class="linkbtn" data-act="withdraw"><span class="danger">회원 탈퇴 (모든 데이터 삭제)</span><span class="muted">→</span></button></div>`);
+  $("#progAlert").onclick = e=>{ const b = e.target.closest(".chip"); if(!b) return; s.program_alert = b.dataset.v; $("#progAlert").querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===b)); saveDoc({settings:s}) };
+}
+
+/* ═════════ 클릭 처리 ═════════ */
+document.addEventListener("click", async ev=>{
+  const t = ev.target;
+  if(!ME) return;
+  const day = t.closest(".day"); if(day){ selected = day.dataset.d; render(); return }
+  const card = t.closest("[data-r]"); if(card){ const {kind,obj} = REG[+card.dataset.r]; ({assign:openAssign, lecture:openLecture, prog:openProg, mine:eventSheet}[kind] || (o=>openSimple(kind,o)))(obj); return }
+  const tab = t.closest("nav.tabs button"); if(tab){ ui.tab = tab.dataset.v; render(); scrollTo(0,0); return }
+  const go = t.closest("[data-go]"); if(go){ ui.tab = go.dataset.go; if(go.dataset.tf2) ui.todoF = go.dataset.tf2; else if(go.dataset.go==="todo") ui.todoF = "진행 중"; render(); scrollTo(0,0); return }
+  const pc = t.closest("[data-pc]"); if(pc){ ui.progCat = pc.dataset.pc; render(); return }
+  const tf = t.closest("[data-tf]"); if(tf){ ui.todoF = tf.dataset.tf; render(); return }
+  const ss = t.closest("[data-ss]"); if(ss){ ui.study = ss.dataset.ss; render(); return }
+  const tg = t.closest("[data-target]"); if(tg){ const T = (doc().targets ||= {}); (T[tg.dataset.target] ||= {}).target = +tg.dataset.v; render(); saveDoc({targets:T}); return }
+  const gc = t.closest("[data-gc]"); if(gc){ gradCourseSheet(+gc.dataset.gc); return }
+  const set = t.closest("[data-set]"); if(set){ const s = doc().settings; s[set.dataset.set] = !s[set.dataset.set]; set.classList.toggle("on", s[set.dataset.set]); saveDoc({settings:s}); return }
+  const tog = t.closest("[data-toggle]");
+  if(tog){ if(tog.dataset.toggle==="rel") tog.classList.toggle("open"); else { const o = tog.nextElementSibling; o.classList.toggle("hidden"); tog.lastElementChild.textContent = o.classList.contains("hidden")?"펼치기":"접기" } return }
+  const act = t.closest("[data-act]"); if(!act) return;
+  const a = act.dataset.act, id = act.dataset.id, close = ()=>$("#sheet").classList.add("hidden");
+  if(a==="addev") eventSheet(null);
+  if(a==="evsave") saveEvent(id);
+  if(a==="evdel"){ if(!confirm("이 일정을 삭제할까요?")) return; try{ await api("DELETE","/me/events/"+id); ME.events = ME.events.filter(e=>e.id!==id); close(); render(); toast("삭제했어요") }catch(e){ toast(e.message) } }
+  if(a==="evdone"){ const e = ME.events.find(x=>x.id===id); try{ const saved = await api("POST","/me/events",{...e, done:!e.done}); Object.assign(e, saved); close(); render() }catch(err){ toast(err.message) } }
+  if(a==="survey"){ close(); startSurvey(false) }
+  if(a==="link"){ close(); onboardEcampus(true) }
+  if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await api("DELETE","/me/ecampus").catch(e=>toast(e.message)); close(); await loadMe(true); toast("연결을 해제했어요") }
+  if(a==="testpush") api("POST","/me/test-push").then(()=>toast("테스트 알림을 보냈어요")).catch(e=>toast(e.message));
+  if(a==="copytopic"){ navigator.clipboard?.writeText(ME.topic).then(()=>toast("복사했어요")).catch(()=>toast(ME.topic)) }
+  if(a==="logout"){ close(); logout() }
+  if(a==="withdraw"){
+    if(!confirm("정말 탈퇴할까요? 일정·설정·연결 정보가 모두 삭제되고 되돌릴 수 없어요.")) return;
+    try{ await api("DELETE","/me"); await cog("DeleteUser",{AccessToken:AUTH.access}); close(); ls.del("onboarded:"+AUTH.email); logout(); toast("탈퇴했어요") }catch(e){ toast(e.message) }
+  }
+  if(a==="save"||a==="applied"){
+    const key = a==="save"?"saved":"applied", M = marks();
+    M[key][id] ? delete M[key][id] : (M[key][id] = Date.now());
+    saveDoc({marks:M}); render(); openProg(ME.programs.find(p=>p.id===id));
+    toast(a==="save" ? (M.saved[id]?"관심 프로그램에 담았어요":"관심을 해제했어요") : (M.applied[id]?"신청 완료로 표시했어요":"표시를 취소했어요"));
+  }
+  if(a==="gradreq") gradReqSheet();
+  if(a==="gradreqsave"){ const G = grad(); G.req = {}; ["총 학점",...GCATS].forEach(c=>{ const v = parseInt(document.getElementById("rq-"+c).value); if(v>0) G.req[c]=v }); close(); render(); saveDoc({grad:G}) }
+  if(a==="gradimport"){
+    const G = grad(), have = new Set(G.courses.map(c=>c.name)), now = Date.now()/1000;
+    const add = (D().history||[]).filter(h=>!have.has(h.name)).map(h=>({name:h.name, cat:"미분류", credit:3, status: h.end && h.end < now ? "done" : "now"}));
+    G.courses.push(...add); render(); saveDoc({grad:G}); toast(add.length ? `${add.length}개 과목을 불러왔어요. 영역을 정해 주세요` : "새로 불러올 과목이 없어요");
+  }
+  if(a==="gradadd") gradCourseSheet(null);
+  if(a==="gcsave"){
+    const G = grad(), on = id2 => $(id2+" .chip.on")?.dataset.v;
+    const c = {name:$("#gcName").value.trim(), cat:on("#gcCat")||"미분류", credit:+(on("#gcCr")||3), status:on("#gcSt")||"done"};
+    if(!c.name) return toast("과목명을 입력해 주세요");
+    act.dataset.i==="" ? G.courses.push(c) : (G.courses[+act.dataset.i] = c);
+    close(); render(); saveDoc({grad:G});
+  }
+  if(a==="gcdel"){ const G = grad(); G.courses.splice(+act.dataset.i,1); close(); render(); saveDoc({grad:G}) }
+});
+document.addEventListener("change", e=>{
+  const w = e.target.closest("[data-weight]"); if(!w) return;
+  const T = (doc().targets ||= {}), c = (T[w.dataset.weight] ||= {}); (c.weights ||= {});
+  const v = parseFloat(w.value); if(isNaN(v)) delete c.weights[w.dataset.item]; else c.weights[w.dataset.item] = v;
+  saveDoc({targets:T});
+  const cid = w.dataset.weight;
+  setTimeout(()=>{ const box = document.getElementById("tg-"+cid), grp = courseGroups().find(g=>String(g.id)===cid);
+    if(box && grp && !box.contains(document.activeElement)) box.outerHTML = targetBox(grp) }, 250);
+});
+$("#sheet").addEventListener("click", e=>{ if(e.target.id==="sheet") $("#sheet").classList.add("hidden") });
+$("#prev").onclick = ()=>{ view.setMonth(view.getMonth()-1); render() };
+$("#next").onclick = ()=>{ view.setMonth(view.getMonth()+1); render() };
+$("#me").onclick = openMe;
+$("#profStrip").onclick = ()=>startSurvey(false);
+$("#onlyOk").onclick = ()=>{ ui.onlyOk=!ui.onlyOk; render() };
+$("#hideClosed").onclick = ()=>{ ui.hideClosed=!ui.hideClosed; render() };
+$("#refresh").onclick = async ()=>{
+  try{ await api("POST","/me/refresh"); toast("eCampus를 확인하고 있어요…"); setTimeout(()=>loadMe(true).then(()=>toast("업데이트했어요")), 9000) }
+  catch(e){ toast(e.message); loadMe(true) }
+};
+
+/* ═════════ 시작 ═════════ */
+async function loadMe(quiet){
+  ME = await api("GET","/me");
+  ME.doc.marks ||= {saved:{}, applied:{}}; ME.doc.targets ||= {}; ME.events ||= [];
+  if(!$("#app").classList.contains("hidden")) render();
+  return ME;
+}
+async function boot(){
+  try{ await loadMe(true) }catch(e){ if(e.message==="login") return; authScreen("login", e.message); return }
+  if(!ls.get("onboarded:"+AUTH.email) && !ME.ecampus && !ME.doc.profile){ onboardEcampus(false); return }
+  show("app"); render();
+}
+(async ()=>{
+  try{ CFG = await (await fetch("config.json", {cache:"no-store"})).json() }catch(e){ document.body.innerHTML = '<p style="padding:40px">config.json을 불러오지 못했어요. 배포 설정을 확인해 주세요.</p>'; return }
+  if(AUTH) boot(); else authScreen("login");
+})();
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && ME) loadMe(true).catch(()=>{}) });
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
