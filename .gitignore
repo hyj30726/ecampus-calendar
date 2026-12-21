@@ -2,3 +2,4 @@ docs/config.json
 supabase/.temp/
 .env
 node_modules/
+__pycache__/
