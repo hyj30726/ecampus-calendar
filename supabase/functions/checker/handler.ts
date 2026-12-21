@@ -3,7 +3,8 @@
 //   {"mode":"dispatch", "brief"?: true} 5분마다 / 아침 8시: 학교 프로그램 갱신 + 사용자별 실행 요청
 //   {"mode":"programs"}                 학교 프로그램 수집 (25분에 한 번만 실제 수집)
 //   {"mode":"user", "user": uid, "brief"?: true}
-import { Cfg, collectPrograms, Ecampus, nowTs, Summarizer, WebFlow } from "../_shared/core.ts";
+import { vapid } from "../_shared/db.ts";
+import { Cfg, collectPrograms, Ecampus, Notifier, nowTs, Summarizer, WebFlow } from "../_shared/core.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { processUser } from "../_shared/process.ts";
 
@@ -121,6 +122,24 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
         ssoPage = res.html.replace(/diag-not-a-password/g, "***").replace(/\s+/g, " ").slice(0, 2500);
       } catch (e) { ssoPage = String(e); }
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
+    }
+
+    if (body.mode === "diag_push" && okAdmin) {
+      // 사용자별 알림 등록 상태와 실제 발송 결과 (개인정보 없이 개수·상태만)
+      const out: any[] = [];
+      for (const uid of await db.users()) {
+        const u = await db.user(uid);
+        const subs = u?.subs || [];
+        const row: any = { user: uid.slice(0, 4), linked: u?.link?.status || "none", devices: subs.map((s) => new URL(s.endpoint).host) };
+        if (subs.length && body.send) {
+          const vk = await vapid(db, c.appUrl || "mailto:push@example.com");
+          const nt = new Notifier(c, null, { subs, vapid: vk, gone: (e: string) => db.delSub(e) });
+          await nt.push("🔔 e-캠린더 알림 확인", "이 알림이 보이면 알림 설정이 끝난 거예요.");
+          row.send = nt.results;
+        }
+        out.push(row);
+      }
+      return json(200, { vapidSubject: c.appUrl, users: out });
     }
 
     if (body.mode === "diag_ntfy" && okAdmin) {
