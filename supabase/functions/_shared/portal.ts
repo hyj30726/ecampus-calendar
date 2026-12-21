@@ -91,6 +91,11 @@ export async function portalLogin(username: string, password: string, trace?: (h
   else { body.set("loginId", username); body.set("pswd", password); }
   trace?.({ step: "portal-form", rsa: !!(hash && mod && exp) });
   let r = await wf.go(`${PORTAL}/por/sso/CreateRequestAuth.jsp`, { method: "POST", body, referer: `${PORTAL}/por/ln` }, 16);
+  // 확인용: 마지막 응답 페이지가 하는 일 (스크립트 속 긴 값·아이디는 가림)
+  const scripts = [...r.html.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n")
+    .split(username).join("[ID]").replace(/(["'])([^"'\n]{25,})\1/g, (_m, q, v) => /^(\/|https?:)/.test(v) && v.length < 120 ? q + v.replace(/[?].*$/, "?…") + q : q + "…" + q)
+    .replace(/\s+/g, " ").slice(0, 1500);
+  trace?.({ step: "sso-response", url: r.url.replace(/[?].*$/, ""), cookies: wf.cookieLog.slice(-14), forms: [...r.html.matchAll(/<form\b([^>]*)>/gi)].map((m) => m[1].replace(/\s+/g, " ").slice(0, 150)), script: scripts });
   // SSO 응답 페이지는 스크립트로 포털 첫 화면으로 보내요 (location.href / replace / meta refresh)
   for (let k = 0; k < 3; k++) {
     const js = jsRedirect(r.html, r.url);

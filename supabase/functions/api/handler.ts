@@ -109,7 +109,7 @@ export function makeApi(db: Db, opts: {
           try {
             const wf = await portalLogin(pl.username, await unseal(key, pl.pw_enc), (h) => hops.push({ ...h, text: undefined }));
             const st = await portalStructure(wf, Array.isArray(body.try) ? body.try.filter((x: unknown) => typeof x === "string" && /^\/?por\//.test(x as string)).slice(0, 6) : []);
-            return json(200, { login: "ok", hops: hops.slice(-6), ...st });
+            return json(200, { login: "ok", hops: hops.slice(-8), ...st });
           } catch (e) {
             if (e instanceof EcampusError) { await db.updatePortal(uid, { status: "invalid", message: e.message }); return json(400, { error: e.message }); }
             return json(502, { error: "ON국민에 접속하지 못했어요: " + String(e).slice(0, 80), hops: hops.slice(-6) });

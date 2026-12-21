@@ -240,20 +240,39 @@ export class TokenInvalid extends EcampusError {}
 
 // 브라우저 흉내: 호스트별 쿠키, 리다이렉트, 자동 제출 폼(onload / goNext() 등)
 export class WebFlow {
-  jar = new Map<string, Map<string, string>>();
+  // 쿠키: 호스트 전용 + Domain 지정(.kookmin.ac.kr 처럼 하위 사이트 공유) 둘 다 지원
+  jar = new Map<string, Map<string, string>>();       // key: "host:<호스트>" 또는 "dom:<도메인>"
+  cookieLog: string[] = [];
   lastAlert = "";
   constructor(private trace?: (h: any) => void) {}
   private cookie(url: string) {
-    return [...(this.jar.get(new URL(url).host) ?? new Map()).entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+    const host = new URL(url).hostname;
+    const out = new Map<string, string>();
+    for (const [k, m] of this.jar) {
+      const [kind, d] = [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)];
+      const ok = kind === "host" ? host === d : host === d || host.endsWith("." + d);
+      if (ok) for (const [n, v] of m) out.set(n, v);
+    }
+    return [...out].map(([k, v]) => `${k}=${v}`).join("; ");
   }
   private keep(url: string, r: Response) {
-    const host = new URL(url).host;
-    const m = this.jar.get(host) ?? new Map<string, string>();
+    const host = new URL(url).hostname;
     for (const sc of r.headers.getSetCookie()) {
-      const kv = sc.split(";")[0]; const i = kv.indexOf("=");
-      if (i > 0) m.set(kv.slice(0, i).trim(), kv.slice(i + 1).trim());
+      const parts = sc.split(";");
+      const kv = parts[0]; const i = kv.indexOf("=");
+      if (i <= 0) continue;
+      const name = kv.slice(0, i).trim(), val = kv.slice(i + 1).trim();
+      const attr = (a: string) => parts.slice(1).map((x) => x.trim()).find((x) => x.toLowerCase().startsWith(a + "="))?.slice(a.length + 1).trim();
+      let dom = (attr("domain") || "").replace(/^\./, "").toLowerCase();
+      if (dom && !(host === dom || host.endsWith("." + dom))) continue;   // 다른 사이트용 쿠키는 무시
+      const key = dom ? `dom:${dom}` : `host:${host}`;
+      const m = this.jar.get(key) ?? new Map<string, string>();
+      const maxAge = attr("max-age"), exp = attr("expires");
+      const gone = (maxAge != null && +maxAge <= 0) || (exp && Date.parse(exp) < Date.now());
+      if (gone) m.delete(name); else m.set(name, val);
+      this.jar.set(key, m);
+      this.cookieLog.push(`${name}@${dom ? "." + dom : host}${gone ? " (삭제)" : ""}`);
     }
-    this.jar.set(host, m);
   }
   // 자동으로 제출되는 폼 찾기: <body onload="...submit"> 또는 스크립트에서 submit() 호출
   static autoForm(html: string, base: string) {
