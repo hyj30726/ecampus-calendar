@@ -1,9 +1,9 @@
 // 앱이 호출하는 기능 (로그인 필수). 일정·설정 읽기/쓰기는 앱이 DB에 직접 해요(행 단위 보안 규칙).
 //   link {username,password} / unlink / refresh / test_push / delete_account
-import { Cfg, Ecampus, EcampusError, Notifier, seal } from "../_shared/core.ts";
+import { Cfg, Ecampus, EcampusError, Notifier, seal, unseal, WebFlow } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
-import { maskText, otpPieces, otpStructure, portalLogin } from "../_shared/portal.ts";
+import { maskText, otpBegin, otpFinish, portalLogin, portalStructure } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -86,18 +86,56 @@ export function makeApi(db: Db, opts: {
           return json(200, { ok: n > 0, delivered: n, devices: subs.length, results: nt.results });
         }
         case "portal_start": {
-          // 불러올 때마다 아이디·비밀번호를 받아 로그인만 하고 저장하지 않아요. (로그인은 한 번만 시도)
+          // 아이디·비밀번호로 로그인 → ON국민이 OTP를 보내요. 비밀번호는 저장하지 않아요. (로그인은 한 번만 시도)
           const username = String(body.username || "").trim(), password = String(body.password || "");
           if (!username || !password || username.length > 40 || password.length > 100) return json(400, { error: "통합아이디와 비밀번호를 입력해 주세요." });
-          const hops: any[] = [];
           try {
-            const wf = await portalLogin(username, password, (h) => hops.push({ ...h, text: undefined, script: undefined }));
-            const last = wf.lastPage || { url: "", html: "" };
-            const pieces = await otpPieces(wf, last.html, username).catch((e) => ({ error: String(e).slice(0, 80) }));
-            return json(200, { stage: /\/por\/otp/.test(last.url) ? "otp" : "unknown", pieces, structure: otpStructure(last.html, last.url, username), hops: hops.slice(-5).map((h) => JSON.parse(JSON.stringify(h, (_k, v) => typeof v === "string" ? maskText(v, username) : v))) });
+            const wf = await portalLogin(username, password);
+            if (!/\/por\/otp/.test(wf.lastPage?.url || "")) return json(502, { error: "OTP 화면으로 가지 않았어요. (" + maskText((wf.lastPage?.url || "").replace(/[?].*$/, ""), username) + ")" });
+            const ob = await otpBegin(wf);
+            const key = await ensureSecrets(db, opts.baseUrl);
+            await db.setSetting(`otp:${uid}`, await seal(key, JSON.stringify({ jar: wf.dump(), fields: ob.fields, u: username, t: Date.now(), stage: "otp" })));
+            return json(200, { stage: "otp", sent: ob.sent, channel: ob.channel || "ON국민 앱(K*Talk)·메일" });
           } catch (e) {
             if (e instanceof EcampusError) return json(400, { error: e.message });
             console.log("portal_start:", String(e).slice(0, 200));
+            return json(502, { error: "ON국민에 접속하지 못했어요. (" + String((e as Error)?.message || e).slice(0, 60) + ")" });
+          }
+        }
+        case "portal_resend":
+        case "portal_otp":
+        case "portal_explore": {
+          const key = await ensureSecrets(db, opts.baseUrl);
+          const raw = await db.setting(`otp:${uid}`);
+          if (!raw) return json(400, { error: "먼저 아이디·비밀번호로 로그인해 주세요." });
+          const st = JSON.parse(await unseal(key, raw));
+          const limit = st.stage === "otp" ? 5 * 60_000 : 30 * 60_000;
+          if (Date.now() - st.t > limit) { await db.setSetting(`otp:${uid}`, ""); return json(400, { error: st.stage === "otp" ? "OTP 시간(5분)이 지났어요. 처음부터 다시 해 주세요." : "로그인이 만료됐어요. 다시 불러와 주세요." }); }
+          const wf = new WebFlow().load(st.jar);
+          const save = async (extra: Record<string, unknown> = {}) => db.setSetting(`otp:${uid}`, await seal(key, JSON.stringify({ ...st, ...extra, jar: wf.dump() })));
+          try {
+            if (body.action === "portal_resend") {
+              const ob = await otpBegin(wf, true);
+              await save({ fields: ob.fields, t: Date.now() });
+              return json(200, { ok: ob.sent });
+            }
+            if (body.action === "portal_otp") {
+              const code = String(body.code || "").trim();
+              if (!/^\d{6}$/.test(code)) return json(400, { error: "OTP 6자리 숫자를 입력해 주세요." });
+              const r = await otpFinish(wf, st.fields, code);
+              if (!r.ok) { await save(); return json(400, { error: "OTP 인증에 실패했어요. 번호를 확인해 주세요." + (r.message ? ` (${r.message.slice(0, 60)})` : "") }); }
+              await save({ stage: "in", t: Date.now() });
+              const structure = await portalStructure(wf).catch((e) => ({ error: String(e).slice(0, 80) }));
+              return json(200, { ok: true, structure: JSON.parse(JSON.stringify(structure, (_k, v) => typeof v === "string" ? maskText(v, st.u) : v)) });
+            }
+            // portal_explore: 로그인 상태로 주어진 화면들의 구조만
+            if (st.stage !== "in") return json(400, { error: "OTP 인증을 먼저 해 주세요." });
+            const tries = Array.isArray(body.try) ? body.try.filter((x: unknown) => typeof x === "string" && /^\/?por\//.test(x as string)).slice(0, 8) : [];
+            const structure = await portalStructure(wf, tries);
+            await save();
+            return json(200, { ok: true, structure: JSON.parse(JSON.stringify(structure, (_k, v) => typeof v === "string" ? maskText(v, st.u) : v)) });
+          } catch (e) {
+            console.log("portal step:", String(e).slice(0, 200));
             return json(502, { error: "ON국민에 접속하지 못했어요. (" + String((e as Error)?.message || e).slice(0, 60) + ")" });
           }
         }

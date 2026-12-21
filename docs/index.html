@@ -944,6 +944,18 @@ function gradeEstimate(c){
   }
   return {rows, sum, wDone, score: wDone ? sum/(wDone*100)*100 : null, noW, r};
 }
+function otpSheet(channel){
+  sheet(`<div class="sh-title">OTP 인증</div><p class="note" style="margin-top:0">${esc(channel||"ON국민 앱(K*Talk)·메일")}로 온 <b>6자리 인증번호</b>를 입력해 주세요.</p>
+    <input id="otpCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:24px;letter-spacing:.3em;text-align:center;margin-top:10px">
+    <div class="row" style="justify-content:space-between;margin-top:8px"><span class="muted" id="otpLeft">05:00</span><button class="linkish" data-act="otpresend">재전송 (앱+메일)</button></div>
+    <div class="err" id="otpErr"></div><button class="btn" data-act="otpgo" style="margin-top:10px">인증하기</button>`);
+  otpTimer(); setTimeout(()=>$("#otpCode")?.focus(), 200);
+}
+function otpTimer(){
+  clearInterval(otpTimer.t); let left = 300;
+  const tick = ()=>{ const el = $("#otpLeft"); if(!el){ clearInterval(otpTimer.t); return } el.textContent = left>0 ? `${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}` : "만료 · 처음부터 다시 해 주세요"; el.style.color = left<=30 ? "var(--urgent)" : ""; if(left--<=0) clearInterval(otpTimer.t) };
+  tick(); otpTimer.t = setInterval(tick, 1000);
+}
 function portalBox(){
   const g = doc().portalGrades;
   const form = `<div class="stack" style="margin-top:10px"><input id="pId" class="field" placeholder="ON국민 통합아이디" autocomplete="username" value="${esc(ME.ecampus?.username||"")}"><input id="pPw" class="field" type="password" placeholder="ON국민 비밀번호" autocomplete="current-password"></div>
@@ -1259,13 +1271,22 @@ document.addEventListener("click", async ev=>{
     const id = $("#pId").value.trim(), pw = $("#pPw").value; $("#pErr").textContent = "";
     if(!id || !pw){ $("#pErr").textContent = "통합아이디와 비밀번호를 입력해 주세요."; return }
     act.disabled = true; act.textContent = "ON국민에 로그인하는 중…";
-    try{
-      const r = await fn("portal_start", {username:id, password:pw}); $("#pPw").value = "";
-      const txt = JSON.stringify(r, null, 1);
-      sheet(`<div class="sh-title">OTP 화면 구조</div><p class="note" style="margin-top:0">로그인은 됐고, ON국민이 OTP 인증을 요구했어요. OTP 입력 단계를 완성하려면 아래 내용이 필요해요. 숫자·전화번호·이메일·아이디는 가려져 있어요. 확인 후 '복사'해서 대화창에 붙여 넣어 주세요.</p>
-        <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`);
-    }catch(e){ $("#pErr").textContent = e.message }
+    try{ const r = await fn("portal_start", {username:id, password:pw}); $("#pPw").value = ""; otpSheet(r.channel) }
+    catch(e){ $("#pErr").textContent = e.message }
     act.disabled = false; act.textContent = "ON국민 성적 불러오기";
+  }
+  if(a==="otpresend"){ act.disabled = true; try{ await fn("portal_resend"); toast("앱과 메일로 다시 보냈어요"); otpTimer() }catch(e){ toast(e.message) } act.disabled = false }
+  if(a==="otpgo"){
+    const code = $("#otpCode").value.trim(); $("#otpErr").textContent = "";
+    if(!/^\d{6}$/.test(code)){ $("#otpErr").textContent = "6자리 숫자를 입력해 주세요."; return }
+    act.disabled = true; act.textContent = "확인 중…";
+    try{
+      const r = await fn("portal_otp", {code});
+      clearInterval(otpTimer.t);
+      const txt = JSON.stringify(r.structure, null, 1);
+      sheet(`<div class="sh-title">✅ OTP 인증 완료</div><p class="note" style="margin-top:0">ON국민에 로그인했어요. 이제 성적 화면을 찾아야 해요. 아래 내용(메뉴·주소 이름만, 숫자·아이디는 가림)을 '복사'해서 대화창에 붙여 넣어 주세요. 로그인 상태는 30분 동안만 유지돼요.</p>
+        <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`);
+    }catch(e){ $("#otpErr").textContent = e.message; act.disabled = false; act.textContent = "인증하기" }
   }
   if(a==="caladd"){
     const u = $("#calUrl").value.trim(), cals = (doc().cals ||= []);

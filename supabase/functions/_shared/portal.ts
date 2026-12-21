@@ -161,3 +161,41 @@ export async function otpPieces(wf: WebFlow, html: string, username: string) {
   }
   return out;
 }
+
+// ── OTP 단계
+const OTP_PGM = "P000888";
+function fieldsOf(html: string) {
+  const f: Record<string, string> = {};
+  for (const m of html.matchAll(/<input\b([^>]*)>/gi)) {
+    const a = m[1], g = (k: string) => new RegExp(`\\b${k}=["']([^"']*)["']`, "i").exec(a)?.[1];
+    const name = g("name") || g("id");
+    if (name) f[name] = g("value") ?? "";
+  }
+  return f;
+}
+/** 로그인 후 OTP 화면까지. OTP가 이미 발송됐는지 확인하고, 아니면 발송을 요청해요. */
+export async function otpBegin(wf: WebFlow, resendDual = false) {
+  const piece = await wf.go(`${PORTAL}/por/pg?pgmId=${OTP_PGM}`, { referer: `${PORTAL}/por/otp` });
+  const fields = fieldsOf(piece.html);
+  const channel = /'0?(\d{2})'\s*==\s*'00'/.test(piece.html) ? "앱·메일" : "";
+  let key = fields.postPorOtpKey || "";
+  let sent = !!key;
+  if (!key || resendDual) {
+    const payload: Record<string, string> = { ...fields, postPorOtpVal: "", postPorOtpKey: "", curOtpSendMode: resendDual ? "1" : "0" };
+    const r = await wf.ajax(`${PORTAL}/por/sendOtpNumberByPush`, payload, `${PORTAL}/por/otp`);
+    const d = r.json;
+    key = (d && typeof d === "object" ? (d.porOtpKey || d.data?.porOtpKey) : (typeof d === "string" ? d : "")) || (r.text.length < 200 && !/</.test(r.text) ? r.text.replace(/"/g, "") : "");
+    sent = r.status < 300;
+  }
+  return { fields: { ...fields, postPorOtpKey: key }, sent, channel };
+}
+/** OTP 번호 확인. 성공하면 true */
+export async function otpFinish(wf: WebFlow, fields: Record<string, string>, code: string) {
+  const payload = { ...fields, postPorOtpVal: code };
+  let r = await wf.ajax(`${PORTAL}/por/otpAuth?pgmId=${OTP_PGM}`, payload, `${PORTAL}/por/otp`);
+  if (r.status === 415 || r.status === 400) r = await wf.ajax(`${PORTAL}/por/otpAuth?pgmId=${OTP_PGM}`, payload, `${PORTAL}/por/otp`, true);
+  const mn = await wf.go(`${PORTAL}/por/mn`);
+  const ok = !/\/por\/(ln|otp)/.test(mn.url);
+  const msg = (r.json && (r.json.message || r.json.msg || r.json.error)) || (r.text.length < 300 ? r.text : "");
+  return { ok, status: r.status, message: typeof msg === "string" ? maskText(msg) : "", home: mn };
+}

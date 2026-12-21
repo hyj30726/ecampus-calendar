@@ -246,6 +246,22 @@ export class WebFlow {
   lastPage: { url: string; html: string } | null = null;
   lastAlert = "";
   constructor(private trace?: (h: any) => void) {}
+  dump() { return JSON.stringify([...this.jar].map(([k, m]) => [k, [...m]])); }
+  load(s: string) { this.jar = new Map(JSON.parse(s).map(([k, m]: [string, [string, string][]]) => [k, new Map(m)])); return this; }
+  /** 화면 스크립트의 ajax(JSON) 호출 흉내 */
+  async ajax(url: string, data: unknown, referer?: string, form = false) {
+    const headers: Record<string, string> = { "user-agent": UA, cookie: this.cookie(url), "x-requested-with": "XMLHttpRequest",
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "content-type": form ? "application/x-www-form-urlencoded; charset=UTF-8" : "application/json; charset=utf-8" };
+    if (referer) headers.referer = referer;
+    const body = form ? new URLSearchParams(Object.entries(data as Record<string, string>).map(([k, v]) => [k, String(v ?? "")])).toString() : JSON.stringify(data);
+    const r = await fetch(url, { method: "POST", headers, body, redirect: "manual" });
+    this.keep(url, r);
+    const text = await r.text();
+    let json: any = null;
+    try { json = JSON.parse(text); } catch (_) { /* */ }
+    return { status: r.status, text, json, location: r.headers.get("location") };
+  }
   private cookie(url: string) {
     const host = new URL(url).hostname;
     const out = new Map<string, string>();
