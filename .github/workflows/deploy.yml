@@ -48,7 +48,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.cfg.outputs.ready == 'true'
         with:
-          version: latest
+          version: 3.7.0
 
       - name: 프로젝트 연결 + DB 스키마 적용
         if: steps.cfg.outputs.ready == 'true'
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0
       - name: 앱 설정 파일 (공개 키만)
         run: |
           KEYS=$(supabase projects api-keys --project-ref "$REF" -o json)
