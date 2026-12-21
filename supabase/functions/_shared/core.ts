@@ -289,6 +289,18 @@ export class Ecampus {
       method: "POST", referer: `${c.base}/login/index.php`,
       body: new URLSearchParams({ anchor: "", logintoken: lt, loginId: username, loginPwd: password }),
     });
+    // 국민대 통합로그인(magicsso) 오류 화면: var code = "8885" 등
+    const sso = /var\s+code\s*=\s*["'](\d{4})["']/.exec(done.html)?.[1];
+    if (sso) {
+      const SSO: Record<string, string> = {
+        "8885": "아이디 또는 비밀번호가 맞지 않아요. ON국민 포털과 같은 통합아이디·비밀번호인지 확인해 주세요.",
+        "8884": "학교 통합로그인에서 사용자 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        "8887": "학교 통합로그인 정보가 잘못됐어요. 잠시 후 다시 시도해 주세요.",
+        "8886": "학교 통합로그인 정보가 잘못됐어요.",
+        "8888": "학교 통합로그인 시스템 오류예요.",
+      };
+      throw new EcampusError(`${SSO[sso] || "학교 통합로그인이 일시적으로 실패했어요. 잠시 후 다시 시도해 주세요."} (코드: sso-${sso})`);
+    }
     const passport = String(Math.random()).slice(2, 12);
     const launch = await flow.go(`${c.base}/admin/tool/mobile/launch.php?service=${encodeURIComponent(c.service)}&passport=${passport}&urlscheme=moodlemobile`);
     const m = /token=([A-Za-z0-9+/=%]+)/.exec(launch.url);
