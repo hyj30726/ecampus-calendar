@@ -212,6 +212,70 @@ export class Ecampus {
     } catch { return null; }
   }
 
+  // 웹사이트와 같은 방식(국민대 magicsso)으로 로그인한 뒤, Moodle 모바일 앱 연결(launch.php)로 토큰을 받아요.
+  static async webLoginToken(c: Cfg, username: string, password: string): Promise<string> {
+    const jar = new Map<string, Map<string, string>>();   // host → cookies
+    const store = (url: string, r: Response) => {
+      const host = new URL(url).host;
+      const m = jar.get(host) ?? new Map<string, string>();
+      for (const sc of r.headers.getSetCookie()) {
+        const [kv] = sc.split(";");
+        const i = kv.indexOf("=");
+        if (i > 0) m.set(kv.slice(0, i).trim(), kv.slice(i + 1).trim());
+      }
+      jar.set(host, m);
+    };
+    const cookie = (url: string) => [...(jar.get(new URL(url).host) ?? new Map()).entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+    const go = async (url: string, init: RequestInit = {}, hops = 8): Promise<{ url: string; res: Response }> => {
+      let cur = url, opt: RequestInit = init;
+      for (let i = 0; i <= hops; i++) {
+        const res = await fetch(cur, { ...opt, redirect: "manual",
+          headers: { "user-agent": UA, ...(opt.headers || {}), cookie: cookie(cur) } });
+        store(cur, res);
+        const loc = res.headers.get("location");
+        if (res.status >= 300 && res.status < 400 && loc) {
+          if (!/^https?:/i.test(loc)) {           // moodlemobile:// 같은 앱 주소는 여기서 멈춰요
+            if (/^[a-z][a-z0-9+.-]*:/i.test(loc)) return { url: loc, res };
+            cur = new URL(loc, cur).toString();
+          } else cur = loc;
+          await res.body?.cancel();
+          opt = {};                                  // 리다이렉트는 GET
+          continue;
+        }
+        return { url: cur, res };
+      }
+      throw new EcampusError("eCampus 로그인 중 이동이 너무 많아요. (코드: redirect-loop)");
+    };
+
+    // 1) 로그인 화면에서 logintoken 받기
+    const first = await go(`${c.base}/login/index.php`);
+    const html = await first.res.text();
+    const lt = /name=["']logintoken["'][^>]*value=["']([^"']*)["']/i.exec(html)?.[1] ?? "";
+    const action = /<form[^>]*class=["'][^"']*login[^"']*["'][^>]*action=["']([^"']+)["']/i.exec(html)?.[1] ?? "/magicsso/requestAuth.php";
+    // 2) 웹 로그인 (비밀번호는 이 요청에만 쓰여요)
+    const after = await go(new URL(action, c.base).toString(), {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", referer: `${c.base}/login/index.php` },
+      body: new URLSearchParams({ anchor: "", logintoken: lt, loginId: username, loginPwd: password }),
+    });
+    const afterText = after.url.startsWith("http") ? await after.res.text() : "";
+    if (/\/login\/index\.php/.test(after.url) || /name=["']loginPwd["']/.test(afterText)) {
+      const msg = /class=["'][^"']*(?:alert|error|loginerrors)[^"']*["'][^>]*>([\s\S]{0,200}?)<\//i.exec(afterText)?.[1];
+      throw new EcampusError(`아이디 또는 비밀번호가 맞지 않아요.${msg ? " (학교 안내: " + htmlToText(msg).slice(0, 80) + ")" : ""} (코드: web-invalid)`);
+    }
+    // 3) 모바일 앱 연결로 토큰 받기
+    const passport = String(Math.random()).slice(2, 12);
+    const launch = await go(`${c.base}/admin/tool/mobile/launch.php?service=${encodeURIComponent(c.service)}&passport=${passport}&urlscheme=moodlemobile`);
+    const m = /token=([A-Za-z0-9+/=]+)/.exec(launch.url);
+    if (!m) {
+      const t = launch.url.startsWith("http") ? htmlToText(await launch.res.text()).slice(0, 120) : launch.url.slice(0, 60);
+      throw new EcampusError(`로그인은 됐지만 앱 연결 토큰을 받지 못했어요. (코드: launch-${launch.res.status}: ${t})`);
+    }
+    const parts = atob(decodeURIComponent(m[1])).split(":::");
+    if (!parts[1]) throw new EcampusError("앱 연결 토큰 형식이 예상과 달라요. (코드: launch-format)");
+    return parts[1];
+  }
+
   static async getToken(c: Cfg, username: string, password: string): Promise<string> {
     const services = [c.service, ...["moodle_mobile_app", "local_mobile", "local_coursemos"].filter((s) => s !== c.service)];
     let last: any = null;
@@ -229,7 +293,8 @@ export class Ecampus {
       if (!["servicenotavailable", "enablewsdescription", "invalidserviceshortname"].includes(data.errorcode)) break;
     }
     const code = last?.errorcode || "unknown";
-    if (code === "invalidlogin") {
+    if (code === "invalidlogin") return await Ecampus.webLoginToken(c, username, password);
+    if (code === "never") {
       const pc = await Ecampus.publicConfig(c);
       if (pc && pc.typeoflogin && pc.typeoflogin !== 1) {
         throw new EcampusError(`학교 eCampus가 앱 전용 로그인 대신 브라우저(통합로그인) 방식만 허용하고 있어요. (코드: sso${pc.typeoflogin})`);
