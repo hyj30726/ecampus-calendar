@@ -360,3 +360,64 @@ export async function exploreKep3(wf: WebFlow) {
   for (const k of ["tx", "urls", "menu", "grade"]) out[k] = [...new Set(out[k] as string[])].slice(0, 50).map((x) => maskText(x).slice(0, 260));
   return out;
 }
+
+const KEP = "https://kep.kookmin.ac.kr";
+const xesc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+export function nxXml(params: Record<string, string>, datasets: Record<string, Record<string, string>[]> = {}) {
+  let x = `<?xml version="1.0" encoding="UTF-8"?><Root xmlns="http://www.nexacroplatform.com/platform/dataset"><Parameters>`;
+  for (const [k, v] of Object.entries(params)) x += `<Parameter id="${k}">${xesc(v)}</Parameter>`;
+  x += `</Parameters>`;
+  for (const [id, rows] of Object.entries(datasets)) {
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    x += `<Dataset id="${id}"><ColumnInfo>${cols.map((c) => `<Column id="${c}" type="STRING" size="256"/>`).join("")}</ColumnInfo><Rows>`;
+    for (const r of rows) x += `<Row>${cols.map((c) => `<Col id="${c}">${xesc(r[c] ?? "")}</Col>`).join("")}</Row>`;
+    x += `</Rows></Dataset>`;
+  }
+  return x + `</Root>`;
+}
+/** 넥사크로 응답 XML의 '모양'만: 파라미터 이름·에러코드, 데이터셋 이름·열 이름·행 수 (+ 허용한 열은 값) */
+export function nxShape(xml: string, keepCols: RegExp = /^$/) {
+  const params = Object.fromEntries([...xml.matchAll(/<Parameter id="([^"]+)"[^>]*>([^<]*)</g)].map((m) => [m[1], /ErrorCode|ErrorMsg/i.test(m[1]) ? maskText(m[2]).slice(0, 100) : "…"]));
+  const ds = [...xml.matchAll(/<Dataset id="([^"]+)">([\s\S]*?)<\/Dataset>/g)].map((m) => {
+    const cols = [...m[2].matchAll(/<Column id="([^"]+)"/g)].map((c) => c[1]);
+    const rows = [...m[2].matchAll(/<Row[^>]*>([\s\S]*?)<\/Row>/g)];
+    const kept = rows.slice(0, 5).map((r) => Object.fromEntries([...r[1].matchAll(/<Col id="([^"]+)">([^<]*)</g)].filter((c) => keepCols.test(c[1])).map((c) => [c[1], c[2].slice(0, 80)])));
+    return { id: m[1], cols: cols.slice(0, 60), rows: rows.length, kept };
+  });
+  return { params, ds, len: xml.length, head: ds.length || Object.keys(params).length ? undefined : maskText(xml.replace(/\s+/g, " ").slice(0, 200)) };
+}
+export async function nxPost(wf: WebFlow, path: string, body: string) {
+  const url = new URL(path.replace(/^\//, ""), KEP + "/").href;
+  const kwf = wf as any;
+  const r = await fetch(url, { method: "POST", redirect: "manual", headers: { "user-agent": "Mozilla/5.0", "content-type": "text/xml; charset=UTF-8", accept: "application/xml, text/xml, */*", cookie: kwf.cookie(url), referer: KEP + "/nx/portal.html" }, body });
+  kwf.keep(url, r);
+  return { status: r.status, location: r.headers.get("location"), text: await r.text() };
+}
+
+export async function exploreKep4(wf: WebFlow, menuId = "M102948") {
+  const out: any = { snippets: {}, calls: {} };
+  const get = async (p: string) => (await wf.go(KEP + "/nx/" + p).catch(() => ({ html: "" } as any))).html || "";
+  const login = await get("contents/frame/loginFrame.xfdl.js");
+  const comm = await get("lib/libComm.xjs.js");
+  const around = (t: string, key: string, before = 250, after = 700) => {
+    const out: string[] = []; let i = t.indexOf(key);
+    while (i >= 0 && out.length < 2) { out.push(maskText(t.slice(Math.max(0, i - before), i + after).replace(/\s+/g, " "))); i = t.indexOf(key, i + after); }
+    return out;
+  };
+  out.snippets.isLogin = around(login, "isLogin.do");
+  out.snippets.sso_login = around(login, "sso_login.do");
+  out.snippets.findMenu = around(comm, "findMenu.do", 300, 900);
+  out.snippets.transaction = around(comm, "transaction = function", 100, 1800).concat(around(comm, "transaction : function", 100, 1800)).slice(0, 2);
+  out.snippets.url = around(comm, "application.url", 100, 200).slice(0, 2);
+  // 실제 시도 (주소는 kep.kookmin.ac.kr 기준)
+  for (const [name, path, body] of [
+    ["isLogin", "com/SsoCtr/isLogin.do", nxXml({})],
+    ["sso_login", "com/SsoCtr/sso_login.do", nxXml({})],
+    ["isLogin2", "com/SsoCtr/isLogin.do", nxXml({})],
+    ["findMenu", "com/cmsv/MenuCtr/findMenu.do", nxXml({ menuId }, { dsIn: [{ menuId }] })],
+  ] as const) {
+    const r = await nxPost(wf, path, body).catch((e) => ({ status: 0, location: null, text: String(e) }));
+    out.calls[name] = { status: r.status, location: r.location?.replace(/[?].*$/, ""), ...nxShape(r.text, /^(menuId|menuNm|pgmId|pgmPath|pgmUrl|url|formUrl|menuUrl|scrnPath|pgmNm|menuPath|.*[Pp]ath.*|.*[Uu]rl.*)$/) };
+  }
+  return out;
+}

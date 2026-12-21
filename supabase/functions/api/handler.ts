@@ -3,7 +3,7 @@
 import { Cfg, Ecampus, EcampusError, Notifier, seal, unseal, WebFlow } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
-import { exploreKep3, findGradePages, maskText, otpBegin, otpFinish, portalLogin } from "../_shared/portal.ts";
+import { exploreKep4, findGradePages, maskText, otpBegin, otpFinish, portalLogin } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -130,7 +130,7 @@ export function makeApi(db: Db, opts: {
             }
             // portal_explore: 로그인 상태로 주어진 화면들의 구조만
             if (st.stage !== "in") return json(400, { error: "OTP 인증을 먼저 해 주세요." });
-            const structure = await exploreKep3(wf);
+            const structure = await exploreKep4(wf);
             await save();
             return json(200, { ok: true, structure: JSON.parse(JSON.stringify(structure, (_k, v) => typeof v === "string" ? maskText(v, st.u) : v)) });
           } catch (e) {
