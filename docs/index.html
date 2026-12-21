@@ -953,7 +953,9 @@ function portalBox(){
     <button class="btn" data-act="portallink" style="margin-top:6px">연결하기</button>
     <p class="note">비밀번호는 서버에서 AES-256으로 암호화해 보관하고, 성적 확인에만 써요. 앱 화면에서도 다시 볼 수 없고, 연결 해제하면 바로 지워져요. 로그인은 한 번만 시도해요(학교는 5번 틀리면 계정을 잠가요).</p></div>`;
   if(P.status==="invalid") return `<div class="box" style="margin-top:12px"><h5>ON국민 연결이 끊겼어요</h5><p class="note">${esc(P.message||"비밀번호가 바뀌었을 수 있어요.")}</p><button class="btn" data-act="portalre" style="margin-top:8px">다시 연결</button></div>`;
-  if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 연결됨 · ${esc(P.username)}</h5><p class="note">성적을 가져오는 중이에요. 몇 분 뒤 새로고침해 주세요.</p><button class="linkish danger" data-act="portalunlink" style="margin-top:6px">연결 해제</button></div>`;
+  if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 연결됨 · ${esc(P.username)}</h5><p class="note">ON국민 성적 화면 읽는 기능을 마무리하는 중이에요. 아래 버튼으로 성적 화면 <b>구조</b>(주소·메뉴 이름)를 확인해 개발자에게 보내 주시면 바로 연결해 드려요. 점수·이름은 담기지 않아요.</p>
+    <button class="btn" data-act="portaldiag" style="margin-top:8px">성적 화면 구조 확인</button>
+    <button class="linkish danger" data-act="portalunlink" style="margin-top:10px">연결 해제</button></div>`;
   const cur = g.current || {}, tot = g.total || {};
   const kpi = (label, x) => `<div class="pk"><div class="muted">${label}</div><div class="gpa">${x?.gpa!=null?Number(x.gpa).toFixed(2):"–"}<span> / 4.5</span></div><div class="muted" style="font-size:12px">${x?.credits!=null?`취득 ${x.credits}학점`:""}${x?.term?` · ${esc(x.term)}`:""}</div></div>`;
   return `<div class="box gsum2" style="margin-top:12px">${kpi("현재 학기 평점", cur)}${kpi("전체 평점 (누적)", tot)}</div>
@@ -1265,6 +1267,17 @@ document.addEventListener("click", async ev=>{
     try{ await fn("portal_link", {username:id, password:pw}); $("#pPw").value = ""; toast("ON국민을 연결했어요. 성적을 가져올게요"); await loadMe(); render() }
     catch(e){ $("#pErr").textContent = e.message; act.disabled = false; act.textContent = "연결하기" }
   }
+  if(a==="portaldiag"){
+    act.disabled = true; act.textContent = "ON국민 확인 중… (최대 1분)";
+    try{
+      const r = await fn("portal_diag");
+      const txt = JSON.stringify(r, null, 1);
+      sheet(`<div class="sh-title">성적 화면 구조</div><p class="note" style="margin-top:0">주소·메뉴 이름·항목 이름만 들어 있어요. 아래 내용을 확인한 뒤 '복사'해서 대화창에 붙여 넣어 주세요.</p>
+        <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`);
+    }catch(e){ toast(e.message); await loadMe(); render() }
+    act.disabled = false; act.textContent = "성적 화면 구조 확인";
+  }
+  if(a==="copydiag"){ const t = $("#diagTxt").textContent; navigator.clipboard?.writeText(t).then(()=>toast("복사했어요")).catch(()=>{ const r = document.createRange(); r.selectNodeContents($("#diagTxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("선택된 글을 길게 눌러 복사해 주세요") }) }
   if(a==="portalre"){ ME.portal = null; render() }
   if(a==="portalunlink"){ if(confirm("ON국민 연결을 해제할까요? 저장된 비밀번호와 성적이 지워져요.")){ await fn("portal_unlink").catch(e=>toast(e.message)); await loadMe(); render(); toast("연결을 해제했어요") } }
   if(a==="caladd"){

@@ -1,9 +1,9 @@
 // 앱이 호출하는 기능 (로그인 필수). 일정·설정 읽기/쓰기는 앱이 DB에 직접 해요(행 단위 보안 규칙).
 //   link {username,password} / unlink / refresh / test_push / delete_account
-import { Cfg, Ecampus, EcampusError, Notifier, seal } from "../_shared/core.ts";
+import { Cfg, Ecampus, EcampusError, Notifier, seal, unseal } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
-import { portalLogin } from "../_shared/portal.ts";
+import { portalLogin, portalStructure } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -98,6 +98,22 @@ export function makeApi(db: Db, opts: {
           await db.savePortal(uid, username, await seal(key, password));
           background(Promise.resolve().then(() => opts.kick(uid)));
           return json(200, { ok: true });
+        }
+        case "portal_diag": {
+          // 내 계정으로 로그인해서 성적 화면 '구조'만 확인 (결과는 이 사용자 앱에만 보여요)
+          const pl = await db.portal(uid);
+          if (!pl) return json(400, { error: "먼저 ON국민을 연결해 주세요." });
+          if (pl.status === "invalid") return json(400, { error: "ON국민 연결이 끊겼어요. 다시 연결해 주세요." });
+          const key = await ensureSecrets(db, opts.baseUrl);
+          const hops: any[] = [];
+          try {
+            const wf = await portalLogin(pl.username, await unseal(key, pl.pw_enc), (h) => hops.push({ ...h, text: undefined }));
+            const st = await portalStructure(wf, Array.isArray(body.try) ? body.try.filter((x: unknown) => typeof x === "string" && /^\/?por\//.test(x as string)).slice(0, 6) : []);
+            return json(200, { login: "ok", hops: hops.slice(-6), ...st });
+          } catch (e) {
+            if (e instanceof EcampusError) { await db.updatePortal(uid, { status: "invalid", message: e.message }); return json(400, { error: e.message }); }
+            return json(502, { error: "ON국민에 접속하지 못했어요: " + String(e).slice(0, 80), hops: hops.slice(-6) });
+          }
         }
         case "portal_unlink": {
           await db.deletePortal(uid);
