@@ -199,3 +199,52 @@ export async function otpFinish(wf: WebFlow, fields: Record<string, string>, cod
   const msg = (r.json && (r.json.message || r.json.msg || r.json.error)) || (r.text.length < 300 ? r.text : "");
   return { ok, status: r.status, message: typeof msg === "string" ? maskText(msg) : "", home: mn };
 }
+
+/** 로그인 상태에서 성적 메뉴와 성적 데이터 주소를 자동으로 찾아요. 메뉴 이름·주소·JSON 키만 돌려줘요(값은 X). */
+export async function findGradePages(wf: WebFlow) {
+  const out: any = { endpoints: [], menuCalls: {}, gradeMenus: [], gradePages: {} };
+  const getText = async (u: string) => (await wf.go(new URL(u, PORTAL + "/por/").href).catch(() => ({ html: "" } as any))).html || "";
+  const shape = (o: any, d = 0): any => Array.isArray(o) ? (o.length ? [shape(o[0], d + 1), `×${o.length}`] : [])
+    : o && typeof o === "object" && d < 5 ? Object.fromEntries(Object.entries(o).slice(0, 50).map(([k, v]) => [k, v && typeof v === "object" ? shape(v, d + 1) : typeof v])) : typeof o;
+  // 1) 공통 스크립트·메인 화면에서 호출 주소 모으기
+  const srcs = [await getText("/por/mn"), await getText("/por/js/common/common.inside.js"), await getText("/por/js/common/common.aop.js")];
+  const eps = new Set<string>();
+  for (const t of srcs) for (const m of t.matchAll(/["'`]((?:\/por\/|\/)?[A-Za-z0-9_\-\/]+\.(?:json|do))["'`]/g)) eps.add(m[1]);
+  out.endpoints = [...eps].slice(0, 60);
+  // 2) 메뉴처럼 보이는 주소를 불러 '성적' 들어간 메뉴 찾기
+  const menuEps = [...eps].filter((e) => /menu|mnu|Mnu|Menu|pgm|Pgm|MyMn|myMn/i.test(e)).slice(0, 6);
+  const found: any[] = [];
+  const walk = (o: any) => {
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (!o || typeof o !== "object") return;
+    const vals = Object.entries(o).filter(([, v]) => typeof v === "string") as [string, string][];
+    const hit = vals.find(([, v]) => /성적|학점|평점/.test(v) && v.length < 40);
+    if (hit) found.push(Object.fromEntries(vals.filter(([k, v]) => v === hit[1] || /^P\d{4,8}$/.test(v) || /^\/?[a-z]+\/[A-Za-z0-9_\/.?=&-]+$/.test(v) || /pgm|url|path|link/i.test(k)).map(([k, v]) => [k, v.slice(0, 80)])));
+    Object.values(o).forEach((v) => v && typeof v === "object" && walk(v));
+  };
+  for (const e of menuEps) {
+    const url = new URL(e, PORTAL + "/por/").href;
+    let r = await wf.ajax(url, {}, `${PORTAL}/por/mn`).catch(() => null);
+    if (r && !r.json && r.status < 400) r = await wf.ajax(url, {}, `${PORTAL}/por/mn`, true).catch(() => r);
+    out.menuCalls[e] = r ? { status: r.status, json: !!r.json, shape: r.json ? shape(r.json) : null } : "err";
+    if (r?.json) walk(r.json);
+  }
+  out.gradeMenus = found.slice(0, 40);
+  // 3) 성적 메뉴 화면을 열어 데이터 호출 주소·입력 이름 확인
+  const pgms = [...new Set(found.flatMap((f) => Object.values(f).filter((v: any) => /^P\d{4,8}$/.test(v))))].slice(0, 5) as string[];
+  for (const id of pgms) {
+    const t = await getText(`/por/pg?pgmId=${id}`);
+    const calls = [...new Set([...t.matchAll(/comm\(\s*["'`]([^"'`]{3,120})["'`]/g)].map((m) => m[1]))].slice(0, 12);
+    const page: any = { len: t.length, calls, inputs: [...new Set([...t.matchAll(/<(?:input|select)\b[^>]*(?:name|id)=["']([^"']+)["']/gi)].map((m) => m[1]))].slice(0, 30),
+      cols: [...new Set([...t.matchAll(/(?:data-(?:key|column|id)|id)=["']([A-Za-z][A-Za-z0-9_]{2,30})["'][^>]*>\s*([가-힣 ()/]{2,15})\s*</g)].map((m) => `${m[1]}=${m[2].trim()}`))].slice(0, 40),
+      headers: [...new Set([...t.matchAll(/<th\b[^>]*>\s*([^<]{1,20})\s*</g)].map((m) => m[1].trim()))].slice(0, 40), data: {} };
+    // 4) 데이터 주소를 빈 조건으로 한 번씩 불러 JSON 키만
+    for (const c of calls.slice(0, 5)) {
+      const url = new URL(c, PORTAL + "/por/").href;
+      const r = await wf.ajax(url, {}, `${PORTAL}/por/mn`).catch(() => null);
+      page.data[c] = r ? { status: r.status, shape: r.json ? shape(r.json) : (r.text.length < 200 ? maskText(r.text) : `html ${r.text.length}`) } : "err";
+    }
+    out.gradePages[id] = page;
+  }
+  return out;
+}

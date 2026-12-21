@@ -960,6 +960,7 @@ function portalBox(){
   const g = doc().portalGrades;
   const form = `<div class="stack" style="margin-top:10px"><input id="pId" class="field" placeholder="ON국민 통합아이디" autocomplete="username" value="${esc(ME.ecampus?.username||"")}"><input id="pPw" class="field" type="password" placeholder="ON국민 비밀번호" autocomplete="current-password"></div>
     <div class="err" id="pErr"></div><button class="btn" data-act="portalstart" style="margin-top:6px">ON국민 성적 불러오기</button>
+    <button class="linkbtn" data-act="portalexplore" style="margin-top:6px"><span>OTP 인증 후 30분 안이라면: 성적 화면 찾기</span><span class="muted">→</span></button>
     <p class="note">비밀번호는 이번 로그인에만 쓰고 저장하지 않아요. ON국민은 로그인할 때 OTP 인증이 필요해서, 불러올 때마다 OTP 번호를 넣어야 해요. 로그인은 한 번만 시도해요(5번 틀리면 계정이 잠겨요).</p>`;
   if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 성적</h5><p class="note" style="margin-top:4px">ON국민의 <b>확정 성적</b>(현재 학기 평점·전체 평점·과목별 학점)을 불러와요.</p>${form}</div>`;
   const cur = g.current || {}, tot = g.total || {};
@@ -1274,6 +1275,14 @@ document.addEventListener("click", async ev=>{
     try{ const r = await fn("portal_start", {username:id, password:pw}); $("#pPw").value = ""; otpSheet(r.channel) }
     catch(e){ $("#pErr").textContent = e.message }
     act.disabled = false; act.textContent = "ON국민 성적 불러오기";
+  }
+  if(a==="portalexplore"){
+    act.disabled = true; const sp = act.firstElementChild, old = sp.textContent; sp.textContent = "성적 화면 찾는 중… (최대 1분)";
+    try{ const r = await fn("portal_explore"); const txt = JSON.stringify(r.structure, null, 1);
+      sheet(`<div class="sh-title">성적 화면 찾기 결과</div><p class="note" style="margin-top:0">메뉴 이름·주소·항목 이름만 있어요(성적 값 없음). '복사'해서 대화창에 붙여 넣어 주세요.</p>
+        <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`) }
+    catch(e){ toast(e.message) }
+    act.disabled = false; sp.textContent = old;
   }
   if(a==="otpresend"){ act.disabled = true; try{ await fn("portal_resend"); toast("앱과 메일로 다시 보냈어요"); otpTimer() }catch(e){ toast(e.message) } act.disabled = false }
   if(a==="otpgo"){

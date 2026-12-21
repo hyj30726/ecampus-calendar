@@ -3,7 +3,7 @@
 import { Cfg, Ecampus, EcampusError, Notifier, seal, unseal, WebFlow } from "../_shared/core.ts";
 import { vapid } from "../_shared/db.ts";
 import { fetchCalendar } from "../_shared/extcal.ts";
-import { maskText, otpBegin, otpFinish, portalLogin, portalStructure } from "../_shared/portal.ts";
+import { findGradePages, maskText, otpBegin, otpFinish, portalLogin } from "../_shared/portal.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { background } from "../checker/handler.ts";
 
@@ -125,13 +125,12 @@ export function makeApi(db: Db, opts: {
               const r = await otpFinish(wf, st.fields, code);
               if (!r.ok) { await save(); return json(400, { error: "OTP 인증에 실패했어요. 번호를 확인해 주세요." + (r.message ? ` (${r.message.slice(0, 60)})` : "") }); }
               await save({ stage: "in", t: Date.now() });
-              const structure = await portalStructure(wf).catch((e) => ({ error: String(e).slice(0, 80) }));
+              const structure = await findGradePages(wf).catch((e) => ({ error: String(e).slice(0, 80) }));
               return json(200, { ok: true, structure: JSON.parse(JSON.stringify(structure, (_k, v) => typeof v === "string" ? maskText(v, st.u) : v)) });
             }
             // portal_explore: 로그인 상태로 주어진 화면들의 구조만
             if (st.stage !== "in") return json(400, { error: "OTP 인증을 먼저 해 주세요." });
-            const tries = Array.isArray(body.try) ? body.try.filter((x: unknown) => typeof x === "string" && /^\/?por\//.test(x as string)).slice(0, 8) : [];
-            const structure = await portalStructure(wf, tries);
+            const structure = await findGradePages(wf);
             await save();
             return json(200, { ok: true, structure: JSON.parse(JSON.stringify(structure, (_k, v) => typeof v === "string" ? maskText(v, st.u) : v)) });
           } catch (e) {
