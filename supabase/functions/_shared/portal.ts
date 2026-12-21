@@ -325,3 +325,37 @@ export async function exploreKep2(wf: WebFlow) {
   for (const k of ["urls", "tx", "menu", "services"]) out[k] = [...new Set(out[k] as string[])].slice(0, 45).map((x) => maskText(x));
   return out;
 }
+
+export async function exploreKep3(wf: WebFlow) {
+  const base = "https://kep.kookmin.ac.kr/nx/";
+  const out: any = { services: {}, files: {}, tx: [], urls: [], menu: [], grade: [] };
+  const td = (await wf.go(base + "typedefinition.xml.js").catch(() => ({ html: "" } as any))).html || "";
+  for (const m of td.matchAll(/_addService\(\s*["']([^"']+)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']/g)) out.services[m[1]] = `${m[2]} ${m[3]}`;
+  if (!Object.keys(out.services).length) out.tdSample = maskText(td.replace(/\s+/g, " ").slice(0, 1500));
+  const resolve = (ref: string) => {
+    const m = /^(\w+)::(.+)$/.exec(ref);
+    if (!m) return ref;
+    const svc = out.services[m[1]] || "";
+    const url = svc.split(" ").find((x: string) => x.includes("/") || x.startsWith(".")) || `./${m[1]}/`;
+    return url + m[2];
+  };
+  const queue = ["COM_FRAME::loginFrame.xfdl", "COM_FRAME::topFrame.xfdl", "COM_FRAME::portalTabFrame.xfdl"];
+  const seen = new Set<string>();
+  while (queue.length && seen.size < 14) {
+    const ref = queue.shift()!;
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    let path = resolve(ref);
+    if (!/\.js$/.test(path)) path += ".js";
+    const r = await wf.go(new URL(path, base).href).catch(() => ({ status: 0, html: "" } as any));
+    const t: string = r.html || "";
+    out.files[ref] = { path: path.replace(/^\.\//, ""), status: r.status, len: t.length };
+    for (const m of t.matchAll(/(?:executeIncludeScript|_include|include)\s*\(\s*["']([^"']+)["']/g)) queue.push(m[1]);
+    for (const m of t.matchAll(/[^\n;]{0,50}(?:transaction|gfn_tran|fn_tran|Transaction|gfnTran)\w*\s*\([^\n;]{0,170}/g)) out.tx.push(`${ref}: ${m[0].replace(/\s+/g, " ").trim()}`);
+    for (const m of t.matchAll(/["']([^"'\s]{2,90}\.(?:do|jsp|json))(?:\?[^"']*)?["']/g)) out.urls.push(`${ref}: ${m[1]}`);
+    for (const m of t.matchAll(/[^\n;]{0,60}(?:MENU_ID|MENU_URL|PGM_|FORM_URL|menuUrl|menuId|set_formurl|\.xfdl")[^\n;]{0,100}/g)) out.menu.push(`${ref}: ${m[0].replace(/\s+/g, " ").trim()}`);
+    for (const m of t.matchAll(/[^\n;]{0,60}(?:성적|SCORE|score|GRADE|grade)[^\n;]{0,80}/g)) out.grade.push(`${ref}: ${m[0].replace(/\s+/g, " ").trim()}`);
+  }
+  for (const k of ["tx", "urls", "menu", "grade"]) out[k] = [...new Set(out[k] as string[])].slice(0, 50).map((x) => maskText(x).slice(0, 260));
+  return out;
+}
