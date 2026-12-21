@@ -91,6 +91,7 @@ jobs:
           sleep 5   # 새 함수가 뜰 때까지 잠깐
           call '{"mode":"setup"}' 30 || { sleep 15; call '{"mode":"setup"}' 30; }
           call '{"mode":"programs","force":true}' 140 || echo "::warning::학교 프로그램 첫 수집은 다음 예약 실행 때 다시 시도해요."
+          curl -sS -X POST "$BASE" --max-time 60 -H "x-setup-token: $SETUP_TOKEN" -H "Content-Type: application/json" -H "x-region: ap-northeast-2" -d '{"mode":"diag_public","files":[["https://kep.kookmin.ac.kr/nx/contents/frame/loginFrame.xfdl.js",["document.referrer.inde","useLoginPage","sso_login"]],["https://portal.kookmin.ac.kr/por/js/common/common.inside.js",["kep.kookmin","KEP","nx/portal","menuUrl","openMenu"]],["https://kep.kookmin.ac.kr/nx/contents/frame/topFrame.xfdl.js",["findEcampusSLOKey","portal.kookmin"]]]}' | jq -r 'to_entries[] | "### \(.key)", (.value[] | .[0:1400])' | head -60 || true
           echo "캘린더 구독 주소 확인 (없는 키 → 404 이어야 정상): $(curl -s -o /dev/null -w '%{http_code}' "https://$REF.supabase.co/functions/v1/ics?k=0000000000000000000000000000000000000000")"
 
   frontend:

@@ -125,6 +125,21 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
+    if (body.mode === "diag_public" && okAdmin) {
+      // 공개 정적 파일(로그인 불필요)에서 키워드 주변 코드만
+      const out: Record<string, string[]> = {};
+      for (const [u, keys] of (body.files || []) as [string, string[]][]) {
+        if (!/^https:\/\/(kep|portal)\.kookmin\.ac\.kr\//.test(u)) continue;
+        try {
+          const t = await (await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } })).text();
+          const hits: string[] = [`len ${t.length}`];
+          for (const k of keys) { let i = t.indexOf(k), n = 0; while (i >= 0 && n++ < 3) { hits.push(`[${k}] ` + t.slice(Math.max(0, i - 200), i + 900).replace(/\s+/g, " ")); i = t.indexOf(k, i + 900); } }
+          out[u] = hits;
+        } catch (e) { out[u] = [String(e)]; }
+      }
+      return json(200, out);
+    }
+
     if (body.mode === "diag_fetch" && okAdmin) {
       // 공개 페이지 원문 일부 (구조 파악용, 포털 도메인만)
       const out: Record<string, unknown> = {};
