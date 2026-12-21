@@ -23,14 +23,15 @@ async function saveCache(db: Db, sm: Summarizer) {
   await db.putShared("cache", { ...latest, ...sm.cache });
 }
 
-export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string; selfFetch?: typeof fetch }) {
+export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string; setupToken?: string; selfFetch?: typeof fetch }) {
   const call = opts.selfFetch ?? fetch;
   return async (req: Request): Promise<Response> => {
     const body = await req.json().catch(() => ({}));
     const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const secret = await db.setting("cron_secret");
     const okCron = !!secret && req.headers.get("x-cron-secret") === secret;
-    const okAdmin = !!opts.serviceKey && bearer === opts.serviceKey;
+    const okAdmin = (!!opts.serviceKey && bearer === opts.serviceKey) ||
+      (!!opts.setupToken && opts.setupToken.length >= 32 && req.headers.get("x-setup-token") === opts.setupToken);
     if (body.mode === "setup") {
       if (!okAdmin) return json(401, { error: "unauthorized" });
       await ensureSecrets(db, opts.baseUrl);

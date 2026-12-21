@@ -62,7 +62,10 @@ jobs:
         if: steps.cfg.outputs.ready == 'true'
         run: |
           APP_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
-          supabase secrets set --project-ref "$REF" --yes APP_URL="$APP_URL"
+          SETUP_TOKEN=$(openssl rand -hex 32)
+          echo "::add-mask::$SETUP_TOKEN"
+          echo "SETUP_TOKEN=$SETUP_TOKEN" >> "$GITHUB_ENV"
+          supabase secrets set --project-ref "$REF" --yes APP_URL="$APP_URL" SETUP_TOKEN="$SETUP_TOKEN"
           supabase functions deploy checker --project-ref "$REF" --no-verify-jwt --yes
           supabase functions deploy api --project-ref "$REF" --yes
 
@@ -78,17 +81,15 @@ jobs:
       - name: 비밀값 생성·예약 실행 연결 + 첫 수집
         if: steps.cfg.outputs.ready == 'true'
         run: |
-          KEYS=$(supabase projects api-keys --project-ref "$REF" --reveal -o json)
-          SERVICE=$(echo "$KEYS" | jq -r '[.[] | select(.name=="service_role")][0].api_key // empty')
-          [ -n "$SERVICE" ] || SERVICE=$(echo "$KEYS" | jq -r '[.[] | select(.api_key|startswith("sb_secret_"))][0].api_key')
-          echo "::add-mask::$SERVICE"
           BASE="https://$REF.supabase.co/functions/v1/checker"
-          curl -fsS -X POST "$BASE" -H "Authorization: Bearer $SERVICE" -H "Content-Type: application/json" \
-            -H "x-region: ap-northeast-2" -d '{"mode":"setup"}'
-          echo
-          curl -sS -X POST "$BASE" -H "Authorization: Bearer $SERVICE" -H "Content-Type: application/json" \
-            -H "x-region: ap-northeast-2" -d '{"mode":"programs","force":true}' --max-time 140 || true
-          echo
+          call() {
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "$BASE" --max-time "$2" \
+              -H "x-setup-token: $SETUP_TOKEN" -H "Content-Type: application/json" -H "x-region: ap-northeast-2" -d "$1")
+            echo "→ HTTP $code $(head -c 300 /tmp/out.json)"; [ "$code" -lt 300 ]
+          }
+          sleep 5   # 새 함수가 뜰 때까지 잠깐
+          call '{"mode":"setup"}' 30 || { sleep 15; call '{"mode":"setup"}' 30; }
+          call '{"mode":"programs","force":true}' 140 || echo "::warning::학교 프로그램 첫 수집은 다음 예약 실행 때 다시 시도해요."
 
   frontend:
     needs: backend
@@ -104,7 +105,7 @@ jobs:
           version: 3.7.0
       - name: 앱 설정 파일 (공개 키만)
         run: |
-          KEYS=$(supabase projects api-keys --project-ref "$REF" -o json)
+          KEYS=$(supabase projects api-keys --project-ref "$REF" --reveal -o json)
           ANON=$(echo "$KEYS" | jq -r '[.[] | select(.name=="anon")][0].api_key // empty')
           [ -n "$ANON" ] || ANON=$(echo "$KEYS" | jq -r '[.[] | select(.api_key|startswith("sb_publishable_"))][0].api_key')
           printf '{"url":"https://%s.supabase.co","anonKey":"%s"}\n' "$REF" "$ANON" > docs/config.json
