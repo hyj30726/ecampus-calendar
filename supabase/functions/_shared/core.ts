@@ -200,18 +200,43 @@ const CLOSE_IDS = new Set(["timeclose", "duedate", "viewend", "enddate", "deadli
 export class Ecampus {
   constructor(private c: Cfg, public token = "", public userid = 0) {}
 
+  // 학교 eCampus의 로그인 방식 (1: 앱 직접 로그인, 2·3: 브라우저 SSO 필요)
+  static async publicConfig(c: Cfg): Promise<any | null> {
+    try {
+      const r = await fetch(`${c.base}/lib/ajax/service-nologin.php?info=tool_mobile_get_public_config`, {
+        method: "POST", headers: { "user-agent": UA, "content-type": "application/json" },
+        body: JSON.stringify([{ index: 0, methodname: "tool_mobile_get_public_config", args: {} }]),
+      });
+      const j = await r.json();
+      return Array.isArray(j) && !j[0]?.error ? j[0].data : null;
+    } catch { return null; }
+  }
+
   static async getToken(c: Cfg, username: string, password: string): Promise<string> {
-    const r = await fetch(`${c.base}/login/token.php`, {
-      method: "POST",
-      headers: { "user-agent": UA, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ username, password, service: c.service }),
-    });
-    let data: any;
-    try { data = await r.json(); } catch { throw new EcampusError(`eCampus 응답이 올바르지 않아요 (HTTP ${r.status}).`); }
-    if (!data.token) {
-      throw new EcampusError(data.errorcode === "invalidlogin" ? "아이디 또는 비밀번호가 맞지 않아요." : (data.error || "로그인 실패"));
+    const services = [c.service, ...["moodle_mobile_app", "local_mobile", "local_coursemos"].filter((s) => s !== c.service)];
+    let last: any = null;
+    for (const service of services) {
+      const r = await fetch(`${c.base}/login/token.php`, {
+        method: "POST",
+        headers: { "user-agent": UA, "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ username, password, service }),
+      });
+      let data: any;
+      try { data = await r.json(); } catch { throw new EcampusError(`eCampus 응답이 올바르지 않아요 (HTTP ${r.status}).`); }
+      if (data.token) return data.token;
+      last = data;
+      // 서비스 이름 문제일 때만 다른 이름으로 다시 시도
+      if (!["servicenotavailable", "enablewsdescription", "invalidserviceshortname"].includes(data.errorcode)) break;
     }
-    return data.token;
+    const code = last?.errorcode || "unknown";
+    if (code === "invalidlogin") {
+      const pc = await Ecampus.publicConfig(c);
+      if (pc && pc.typeoflogin && pc.typeoflogin !== 1) {
+        throw new EcampusError(`학교 eCampus가 앱 전용 로그인 대신 브라우저(통합로그인) 방식만 허용하고 있어요. (코드: sso${pc.typeoflogin})`);
+      }
+      throw new EcampusError(`아이디 또는 비밀번호가 맞지 않아요. 학번이 아니라 ON국민 포털 '통합아이디'로 넣어 주세요. (코드: ${code}${pc ? ", 로그인방식 " + pc.typeoflogin : ""})`);
+    }
+    throw new EcampusError(`eCampus 로그인 실패: ${last?.error || "알 수 없는 오류"} (코드: ${code})`);
   }
 
   async call(fn: string, params: Record<string, unknown> = {}): Promise<any> {

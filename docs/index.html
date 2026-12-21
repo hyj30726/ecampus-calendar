@@ -516,7 +516,7 @@ function onboardEcampus(fromSettings){
   $("#onboard").innerHTML = `<div class="progress"><i style="width:33%"></i></div>
     <div class="eyebrow">1 / 3 · eCampus 연결</div><div class="q" style="margin-top:10px">eCampus 계정을 연결해요</div>
     <p class="lead" style="margin-bottom:18px">과제·강의·성적·공지를 가져오려면 필요해요.<br>비밀번호는 <b>저장하지 않고</b> 접속 토큰으로 바꿔 암호화해 보관해요.</p>
-    <div class="stack"><input id="eId" class="field" placeholder="eCampus 아이디 (포털 통합아이디)" autocomplete="off" autocapitalize="off"><input id="ePw" class="field" type="password" placeholder="비밀번호" autocomplete="off"></div>
+    <div class="stack"><input id="eId" class="field" placeholder="ON국민 통합아이디 (학번 아님)" autocomplete="off" autocapitalize="off"><input id="ePw" class="field" type="password" placeholder="비밀번호" autocomplete="off"></div>
     <div class="err" id="eErr"></div><div class="spacer"></div>
     <div class="survey-nav"><button class="btn ghost" id="eSkip">${fromSettings?"취소":"나중에"}</button><button class="btn" id="eGo">연결하기</button></div>`;
   $("#eSkip").onclick = ()=> fromSettings ? (show("app"), render()) : startSurvey(true);
