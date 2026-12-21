@@ -446,3 +446,26 @@ export async function exploreKep4(wf: WebFlow, menuId = "M102948") {
   }
   return out;
 }
+
+/** 학사 시스템(kep) SSO 입구 후보를 차례로 시도 → 로그인되면 성적 메뉴까지 */
+export async function kepLogin(wf: WebFlow) {
+  const tries: any[] = [];
+  const isLogin = async () => {
+    const r = await nxPost(wf, "com/SsoCtr/isLogin.do", nxXml({})).catch(() => null);
+    const t = r?.text || "";
+    return { isLogin: /<Col id="isLogin">1</.test(t), msg: /<Col id="msg">([^<]*)</.exec(t)?.[1] || "", second: /<Col id="secondAuthUseYn">([^<]*)</.exec(t)?.[1] || "", already: /<Col id="alreadyLogInYn">([^<]*)</.exec(t)?.[1] || "" };
+  };
+  const cands = ["https://kep.kookmin.ac.kr/sso/CreateRequestAuth.jsp", "https://kep.kookmin.ac.kr/nx/sso/CreateRequestAuth.jsp", "https://kep.kookmin.ac.kr/sso/Request.jsp",
+    "https://kep.kookmin.ac.kr/com/sso/CreateRequestAuth.jsp", "https://kep.kookmin.ac.kr/nx/login.html", "https://kep.kookmin.ac.kr/"];
+  for (const c of cands) {
+    const hops: any[] = [];
+    const kwf = wf as any, prev = kwf.trace;
+    kwf.trace = (h: any) => hops.push({ url: h.url, status: h.status, autoForm: h.autoForm ? String(h.autoForm).replace(/\[.*$/, "") : undefined, loc: h.location ? String(h.location).replace(/[?].*$/, "") : undefined });
+    const r = await wf.go(c, { referer: `${PORTAL}/por/mn` }, 14).catch((e) => ({ url: "err " + String(e).slice(0, 60), status: 0, html: "" }));
+    kwf.trace = prev;
+    const st = await isLogin();
+    tries.push({ try: c.replace("https://kep.kookmin.ac.kr", ""), final: r.url.replace(/[?].*$/, ""), status: r.status, hops: hops.slice(0, 8), ...st });
+    if (st.isLogin) break;
+  }
+  return tries;
+}
