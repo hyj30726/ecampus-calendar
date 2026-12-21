@@ -96,7 +96,18 @@ export async function portalLogin(username: string, password: string, trace?: (h
     .split(username).join("[ID]").replace(/(["'])([^"'\n]{25,})\1/g, (_m, q, v) => /^(\/|https?:)/.test(v) && v.length < 120 ? q + v.replace(/[?].*$/, "?…") + q : q + "…" + q)
     .replace(/\s+/g, " ").slice(0, 1500);
   trace?.({ step: "sso-response", url: r.url.replace(/[?].*$/, ""), cookies: wf.cookieLog.slice(-14), forms: [...r.html.matchAll(/<form\b([^>]*)>/gi)].map((m) => m[1].replace(/\s+/g, " ").slice(0, 150)), script: scripts });
-  // SSO 응답 페이지는 스크립트로 포털 첫 화면으로 보내요 (location.href / replace / meta refresh)
+  // SSO 응답 페이지는 스크립트로 숨은 폼을 만들어 /por/lgin 에 보내요 (브라우저와 똑같이 재현)
+  const act = /var\s+action\s*=\s*["']([^"']+)["']/.exec(r.html)?.[1];
+  const prm = /var\s+params\s*=\s*["']([^"']*)["']\s*\.split\(\s*['"]&['"]\s*\)/.exec(r.html)?.[1];
+  if (act && prm != null) {
+    const target = new URL(act.replace(/^http:/, "https:"), r.url).href;
+    const fb = new URLSearchParams();
+    for (const pair of prm.split("&")) { const t = pair.split("="); if (t[0]) fb.append(t[0], t[1] ?? ""); }
+    trace?.({ step: "por-lgin", to: target.replace(/[?].*$/, ""), fields: [...fb.keys()] });
+    r = await wf.go(target, { method: "POST", body: fb, referer: r.url });
+    trace?.({ step: "after-lgin", url: r.url.replace(/[?].*$/, ""), title: /<title>([^<]{0,60})/i.exec(r.html)?.[1] });
+  }
+  // 그 밖의 스크립트 이동 (location.href / replace / meta refresh)
   for (let k = 0; k < 3; k++) {
     const js = jsRedirect(r.html, r.url);
     if (!js || js === r.url) break;
