@@ -1,16 +1,16 @@
 name: AWS 배포 (Lambda + 앱)
 
 # main 브랜치에 push하면 Lambda 코드와 앱 화면이 AWS에 바로 배포돼요.
-# 확인 작업 자체는 AWS(EventBridge)가 5분마다 돌려요. GitHub Actions 시간은 배포할 때만 써요.
+# 깃허브 변수는 필요 없어요. 아래 AWS_ACCOUNT_ID만 채우면 나머지는 CloudFormation 스택에서 읽어 와요.
 on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      run_now:
-        description: "배포 후 바로 한 번 확인 실행"
-        type: boolean
-        default: true
+
+env:
+  AWS_ACCOUNT_ID: "000000000000"   # ← AWS 계정 번호 12자리
+  AWS_REGION: ap-northeast-2
+  STACK: ecampus
 
 permissions:
   id-token: write
@@ -25,13 +25,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: 설정 확인
+        id: cfg
+        run: |
+          if [ "$AWS_ACCOUNT_ID" = "000000000000" ]; then
+            echo "::notice::아직 AWS 계정 번호가 설정되지 않아 배포를 건너뛰어요. (.github/workflows/deploy.yml 의 AWS_ACCOUNT_ID)"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.cfg.outputs.skip != 'true'
 
       - uses: actions/setup-python@v5
+        if: steps.cfg.outputs.skip != 'true'
         with:
           python-version: "3.12"
 
       - name: Lambda 패키지 만들기
+        if: steps.cfg.outputs.skip != 'true'
         run: |
           mkdir -p build
           pip install -r requirements.txt --target build \
@@ -42,32 +53,49 @@ jobs:
           (cd build && zip -qr ../lambda.zip .)
 
       - name: AWS 로그인 (OIDC, 키 없음)
+        if: steps.cfg.outputs.skip != 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/${{ env.STACK }}-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: 스택 정보 읽기
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK" \
+                    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          {
+            echo "BUCKET=$(out BucketName)"
+            echo "CF_ID=$(out DistributionId)"
+            echo "CHECKER=$(out LambdaName)"
+            echo "API_FN=$(out ApiLambdaName)"
+            echo "CLIENT_ID=$(out CognitoClientId)"
+            echo "APP_URL=$(out AppUrl)"
+          } >> "$GITHUB_ENV"
 
       - name: Lambda 코드 배포 (확인 + API)
+        if: steps.cfg.outputs.skip != 'true'
         run: |
-          for fn in "${{ vars.LAMBDA_NAME }}" "${{ vars.API_LAMBDA_NAME }}"; do
+          for fn in "$CHECKER" "$API_FN"; do
             aws lambda update-function-code --function-name "$fn" \
               --zip-file fileb://lambda.zip --query 'LastModified' --output text
             aws lambda wait function-updated --function-name "$fn"
           done
 
-      - name: 앱 화면 배포 (S3 site/)
+      - name: 앱 화면 배포
+        if: steps.cfg.outputs.skip != 'true'
         run: |
-          printf '{"region":"%s","clientId":"%s"}\n' "${{ vars.AWS_REGION }}" "${{ vars.COGNITO_CLIENT_ID }}" > docs/config.json
-          aws s3 sync docs/ "s3://${{ vars.S3_BUCKET }}/site/" --delete \
-            --cache-control "public, max-age=300"
-          aws cloudfront create-invalidation --distribution-id "${{ vars.CLOUDFRONT_ID }}" \
-            --paths "/*" --query 'Invalidation.Id' --output text
+          printf '{"region":"%s","clientId":"%s"}\n' "$AWS_REGION" "$CLIENT_ID" > docs/config.json
+          aws s3 sync docs/ "s3://$BUCKET/site/" --delete --cache-control "public, max-age=300"
+          aws cloudfront create-invalidation --distribution-id "$CF_ID" --paths "/*" \
+            --query 'Invalidation.Id' --output text
 
-      - name: 바로 한 번 실행
-        if: github.event_name == 'push' || inputs.run_now
+      - name: 바로 한 번 확인 실행
+        if: steps.cfg.outputs.skip != 'true'
         run: |
-          aws lambda invoke --function-name "${{ vars.LAMBDA_NAME }}" --log-type Tail \
+          aws lambda invoke --function-name "$CHECKER" --log-type Tail \
             --cli-binary-format raw-in-base64-out --payload '{"mode":"check"}' \
             --cli-read-timeout 300 out.json --query 'LogResult' --output text | base64 -d | tail -25
           cat out.json; echo
           grep -q '"ok": true' out.json
+          echo "::notice::배포 완료 → $APP_URL"

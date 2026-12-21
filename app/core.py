@@ -773,7 +773,26 @@ def apply_end_ts(p: dict) -> int | None:
 
 
 # ───────────────────────── 토큰 암호화 ─────────────────────────
+def ensure_token_key(cfg: Cfg) -> None:
+    """TOKEN_KEY가 없으면 처음 한 번 무작위로 만들어 Parameter Store(SecureString)에 저장합니다."""
+    prefix = os.environ.get("SSM_PREFIX")
+    if cfg.token_key or not prefix:
+        return
+    import boto3
+    ssm = boto3.client("ssm")
+    name = prefix.rstrip("/") + "/TOKEN_KEY"
+    try:
+        ssm.put_parameter(Name=name, Type="SecureString", Overwrite=False,
+                          Value=base64.b64encode(secrets.token_bytes(32)).decode(),
+                          Description="eCampus 토큰 암호화 키 (바꾸면 모든 사용자가 다시 연결해야 해요)")
+    except ssm.exceptions.ParameterAlreadyExists:
+        pass
+    cfg.token_key = ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+    os.environ["TOKEN_KEY"] = cfg.token_key
+
+
 def _key(cfg: Cfg) -> bytes:
+    ensure_token_key(cfg)
     if not cfg.token_key:
         raise RuntimeError("TOKEN_KEY 가 설정되지 않았어요 (Parameter Store /ecampus/TOKEN_KEY).")
     try:

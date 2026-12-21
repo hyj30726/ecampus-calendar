@@ -32,45 +32,23 @@ GitHub main push ─▶ Actions(OIDC) ─▶ Lambda 2개 + 앱 화면 배포
 
 ---
 
-## 설치
+## 설치 (AWS에서 한 번만)
 
-### 1. 깃허브
-저장소 `ecampus-calendar`를 만들고(Private 권장) 이 폴더를 push해요.
+1. AWS 콘솔 오른쪽 위 리전을 **아시아 태평양(서울) ap-northeast-2**로 바꿔요.
+2. **CloudFormation → 스택 생성 → 새 리소스 사용(표준)** → **템플릿 파일 업로드**에서 `infra/aws-setup.yaml`을 선택해요.
+3. 스택 이름은 반드시 **`ecampus`** 로 입력해요. 나머지 파라미터는 기본값 그대로 둬도 돼요.
+   - 이 AWS 계정에 이미 GitHub OIDC 공급자(`token.actions.githubusercontent.com`)가 있으면 `CreateOIDCProvider`를 `false`로 바꿔요.
+4. 마지막 화면에서 **"IAM 리소스를 생성할 수 있음을 승인합니다"** 에 체크하고 제출해요. 10분 정도 걸려요.
+5. `.github/workflows/deploy.yml`의 `AWS_ACCOUNT_ID`에 **AWS 계정 번호 12자리**를 넣고 main에 push하면
+   Lambda와 앱이 배포되고, 바로 한 번 실행돼요. Actions 로그 마지막 줄에 앱 주소가 나와요.
 
-### 2. AWS (CloudFormation 한 번)
-1. 콘솔 리전을 **서울(ap-northeast-2)** 로 바꿔요.
-2. **CloudFormation → 스택 생성**에서 `infra/aws-setup.yaml`을 올려요. 스택 이름은 `ecampus` 추천.
-3. 파라미터를 입력해요.
-   - `GitHubOwner`: 내 깃허브 아이디 / `GitHubRepo`: `ecampus-calendar`
-   - `CreateOIDCProvider`: IAM 자격 증명 공급자에 `token.actions.githubusercontent.com`이 이미 있으면 `false`
-   - `CheckIntervalMinutes` (기본 5), `BriefHourKST` (기본 8)
-4. IAM 리소스 생성 승인에 체크하고 생성해요. 10분 정도 걸려요.
+- 깃허브 변수나 비밀값은 넣을 필요가 없어요. 배포 설정은 스택 출력에서 읽고, 토큰 암호화 키(`/ecampus/TOKEN_KEY`)는 처음 실행할 때 자동으로 만들어져요.
+- 선택: AI 요약을 쓰려면 CloudShell에서
+  `aws ssm put-parameter --type SecureString --name /ecampus/ANTHROPIC_API_KEY --value 'sk-ant-...'`
+- ⚠️ `/ecampus/TOKEN_KEY`를 지우거나 바꾸면 모든 사용자가 eCampus를 다시 연결해야 해요.
 
-### 3. 비밀값 (CloudShell에서)
-```bash
-aws ssm put-parameter --type SecureString --name /ecampus/TOKEN_KEY --value "$(openssl rand -base64 32)"
-# 선택: AI 요약 (과제·프로그램 요약이 자연스러워져요)
-aws ssm put-parameter --type SecureString --name /ecampus/ANTHROPIC_API_KEY --value 'sk-ant-...'
-```
-⚠️ `TOKEN_KEY`를 바꾸거나 지우면 모든 사용자가 eCampus를 다시 연결해야 해요.
-
-### 4. 깃허브 변수 → 배포
-**Settings → Secrets and variables → Actions → Variables**에 스택 **출력** 값을 넣어요.
-
-| 변수 | 출력 이름 |
-|---|---|
-| `AWS_ROLE_ARN` | `RoleArn` |
-| `AWS_REGION` | `Region` (`ap-northeast-2`) |
-| `S3_BUCKET` | `BucketName` |
-| `CLOUDFRONT_ID` | `DistributionId` |
-| `LAMBDA_NAME` | `LambdaName` |
-| `API_LAMBDA_NAME` | `ApiLambdaName` |
-| `COGNITO_CLIENT_ID` | `CognitoClientId` |
-
-**Actions → "AWS 배포" → Run workflow**를 누르면 끝이에요. 이후에는 main에 push할 때마다 자동으로 배포돼요.
-
-### 5. 사용
-`AppUrl`을 휴대폰에서 열고 **홈 화면에 추가**해요 (아이폰은 Safari 공유 → 홈 화면에 추가).
+### 사용
+스택 **출력**의 `AppUrl`을 휴대폰에서 열고 **홈 화면에 추가**해요 (아이폰은 Safari 공유 → 홈 화면에 추가).
 회원가입 → 이메일 인증 코드 → eCampus 연결 → 내 정보 설문(9문항) → ntfy 알림 구독 순서로 진행돼요.
 친구에게는 `AppUrl`만 알려 주면 각자 가입해서 써요.
 

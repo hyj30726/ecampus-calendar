@@ -20,6 +20,8 @@ import re
 import secrets
 import time
 
+import requests
+
 from core import Cfg, Ecampus, EcampusError, Notifier, Store, load_ssm, now_ts, seal
 
 MAX_EVENTS = 500
@@ -114,6 +116,8 @@ def handler(event, context=None):
                 info = Ecampus(cfg, token).site_info()
             except EcampusError as e:
                 return err(400, str(e))
+            except requests.RequestException:
+                return err(502, "eCampus에 접속하지 못했어요. 잠시 후 다시 시도해 주세요.")
             finally:
                 pw = ""  # noqa: F841 - 비밀번호는 이 요청 안에서만 쓰고 버립니다
             store.put_cred(sub, {"token": seal(cfg, token), "userid": info["userid"], "username": u,

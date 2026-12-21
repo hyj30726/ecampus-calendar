@@ -6,7 +6,8 @@ Description: >
 Parameters:
   GitHubOwner:
     Type: String
-    Description: 깃허브 사용자명 또는 조직명
+    Default: hyj30726
+    Description: 깃허브 사용자명
   GitHubRepo:
     Type: String
     Default: ecampus-calendar
@@ -230,6 +231,9 @@ Resources:
               - Effect: Allow
                 Action: ssm:GetParametersByPath
                 Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPath}"
+              - Effect: Allow
+                Action: [ssm:GetParameter, ssm:PutParameter]
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPath}/TOKEN_KEY"
 
   CheckerLogs:
     Type: AWS::Logs::LogGroup
@@ -331,6 +335,9 @@ Resources:
                 Action: ssm:GetParametersByPath
                 Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPath}"
               - Effect: Allow
+                Action: [ssm:GetParameter, ssm:PutParameter]
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SsmPath}/TOKEN_KEY"
+              - Effect: Allow
                 Action: lambda:InvokeFunction
                 Resource: !GetAtt Checker.Arn
 
@@ -426,6 +433,7 @@ Resources:
   DeployRole:
     Type: AWS::IAM::Role
     Properties:
+      RoleName: !Sub "${AWS::StackName}-github-deploy"
       Description: GitHub Actions deploy role for eCampus calendar
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
@@ -459,6 +467,9 @@ Resources:
               - Effect: Allow
                 Action: [lambda:UpdateFunctionCode, lambda:GetFunction, lambda:GetFunctionConfiguration, lambda:InvokeFunction]
                 Resource: [!GetAtt Checker.Arn, !GetAtt ApiFunction.Arn]
+              - Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: !Ref AWS::StackId
 
 Outputs:
   AppUrl:
