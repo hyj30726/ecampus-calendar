@@ -414,10 +414,28 @@ export async function exploreKep4(wf: WebFlow, menuId = "M102948") {
     ["isLogin", "com/SsoCtr/isLogin.do", nxXml({})],
     ["sso_login", "com/SsoCtr/sso_login.do", nxXml({})],
     ["isLogin2", "com/SsoCtr/isLogin.do", nxXml({})],
-    ["findMenu", "com/cmsv/MenuCtr/findMenu.do", nxXml({ menuId }, { dsIn: [{ menuId }] })],
+    ["findMenu", "com/cmsv/MenuCtr/findMenu.do", nxXml({ strMenuId: menuId })],
   ] as const) {
     const r = await nxPost(wf, path, body).catch((e) => ({ status: 0, location: null, text: String(e) }));
-    out.calls[name] = { status: r.status, location: r.location?.replace(/[?].*$/, ""), ...nxShape(r.text, /^(menuId|menuNm|pgmId|pgmPath|pgmUrl|url|formUrl|menuUrl|scrnPath|pgmNm|menuPath|.*[Pp]ath.*|.*[Uu]rl.*)$/) };
+    out.calls[name] = { status: r.status, location: r.location?.replace(/[?].*$/, ""), ...nxShape(r.text, /^(isLogin|useLoginPage|msg|menuId|menuNm|pgmId|pgmNm|.*[Pp]ath.*|.*[Uu]rl.*|.*[Pp]gm.*|.*[Ff]orm.*|.*[Ss]crn.*)$/) };
+    if (name === "findMenu") out._menuXml = r.text;
+  }
+  // 메뉴가 가리키는 화면 파일 열기
+  const mx: string = out._menuXml || ""; delete out._menuXml;
+  const ref = /([A-Z][A-Z0-9_]+::[A-Za-z0-9_]+\.xfdl)/.exec(mx)?.[1] || /([a-z0-9_\/]+\.xfdl)/i.exec(mx)?.[1];
+  out.formRef = ref || null;
+  if (ref) {
+    const env = await get("environment.xml.js");
+    const svc: Record<string, string> = {};
+    for (const m of env.matchAll(/_addService\(\s*"([^"]+)"\s*,\s*"[^"]*"\s*,\s*"([^"]*)"/g)) svc[m[1]] = m[2];
+    const mm = /^(\w+)::(.+)$/.exec(ref);
+    const path = (mm ? (svc[mm[1]] || "./contents/") + mm[2] : ref).replace(/^\.\//, "") + ".js";
+    const f = await get(path);
+    out.form = { path, len: f.length,
+      tx: [...f.matchAll(/transaction\(\{[\s\S]{0,600}?\}\s*\)/g)].map((m) => maskText(m[0].replace(/\s+/g, " "))).slice(0, 8),
+      datasets: [...f.matchAll(/new Dataset\("([^"]+)"[\s\S]{0,40}?_setContents\("([\s\S]{0,1500}?)"\)/g)].map((m) => `${m[1]}: ${[...m[2].matchAll(/Column id=\\"([^\\]+)\\"/g)].map((c) => c[1]).join(",")}`).slice(0, 15),
+      binds: [...new Set([...f.matchAll(/(?:set_text|text)\s*[(:]\s*"([가-힣 ()/·]{2,16})"/g)].map((m) => m[1]))].slice(0, 60),
+      args: [...f.matchAll(/[^\n;]{0,80}(?:arg\s*:|setColumn\(0,\s*")[^\n;]{0,120}/g)].map((m) => maskText(m[0].replace(/\s+/g, " "))).slice(0, 20) };
   }
   return out;
 }
