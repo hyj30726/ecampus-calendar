@@ -269,3 +269,34 @@ export async function findGradePages(wf: WebFlow) {
   }
   return out;
 }
+
+/** 학사 시스템(kep, 넥사크로)의 성적 화면 구조: 로그인 이동 경로, 불러오는 파일, 데이터 호출 주소 (값은 X) */
+export async function exploreKep(wf: WebFlow, menuId = "M102948") {
+  const out: any = { hops: [], files: {}, calls: [] };
+  const hops: any[] = [];
+  const kwf = wf as any;
+  const prevTrace = kwf.trace; kwf.trace = (h: any) => hops.push({ ...h, text: h.text ? maskText(String(h.text).slice(0, 80)) : undefined });
+  const start = await wf.go(`https://kep.kookmin.ac.kr/nx/portal.html?menuId=${menuId}&locale=ko`, { referer: `${PORTAL}/por/mn` }, 16).catch((e) => ({ url: "err " + e, status: 0, html: "" }));
+  kwf.trace = prevTrace;
+  out.hops = hops.slice(-10);
+  out.final = start.url.replace(/[?].*$/, "");
+  const h = start.html || "";
+  out.title = /<title>([^<]{0,60})/i.exec(h)?.[1];
+  const base = start.url.startsWith("http") ? start.url : "https://kep.kookmin.ac.kr/nx/portal.html";
+  const scripts = [...h.matchAll(/<script[^>]*src=["']([^"']+)["']/gi)].map((m) => m[1]);
+  out.scripts = scripts.slice(0, 20);
+  out.inline = maskText([...h.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join(" ").replace(/\s+/g, " ")).slice(0, 1500);
+  // 넥사크로 시작 파일들에서 서비스 주소·화면 경로 찾기
+  const want = [...scripts.filter((x) => !/nexacrolib|jquery/i.test(x)), "start.json", "environment.xml.js", "typedefinition.xml.js", "Application_Desktop.xadl.js", "Application.xadl.js"];
+  const urls = new Set<string>();
+  for (const f of want.slice(0, 10)) {
+    const u = new URL(f, base).href;
+    const r = await wf.go(u).catch(() => ({ status: 0, html: "" } as any));
+    const t = r.html || "";
+    out.files[f] = { status: r.status, len: t.length };
+    for (const m of t.matchAll(/["']((?:https?:\/\/[^"'\s]+)?\/?[A-Za-z0-9_\-\/.]+\.(?:do|jsp|json|xfdl|xjs)(?:\?[^"'\s]*)?)["']/g)) urls.add(m[1]);
+    for (const m of t.matchAll(/(?:services?|prefixid|url|transaction)[^\n]{0,20}["']([^"'\s]{3,100})["']/gi)) urls.add(m[1]);
+  }
+  out.calls = [...urls].slice(0, 80).map((x) => maskText(x));
+  return out;
+}
