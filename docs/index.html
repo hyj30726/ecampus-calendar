@@ -191,6 +191,8 @@ nav.tabs .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--c-due
 .photos{display:flex;flex-direction:column;gap:10px}
 .photos img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--soft)}
 .gsum2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gsum2 .pk+.pk{border-left:1px solid var(--line);padding-left:12px}
+.crow2{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-top:8px}
+.crow2 .field{padding:10px 12px;font-size:15px}.crow2 select{font:inherit;font-size:14px;padding:9px 6px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .pushstate{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:4px 0 10px}
 .orig{white-space:pre-wrap;line-height:1.7;font-size:14.5px;color:var(--ink2);background:var(--soft);border-radius:14px;padding:16px;max-height:none}
 .linkbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:650;margin-top:8px;text-decoration:none;color:var(--ink)}
@@ -944,30 +946,52 @@ function gradeEstimate(c){
   }
   return {rows, sum, wDone, score: wDone ? sum/(wDone*100)*100 : null, noW, r};
 }
-function otpSheet(channel){
-  sheet(`<div class="sh-title">OTP 인증</div><p class="note" style="margin-top:0">${esc(channel||"ON국민 앱(K*Talk)·메일")}로 온 <b>6자리 인증번호</b>를 입력해 주세요.</p>
-    <input id="otpCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="font-size:24px;letter-spacing:.3em;text-align:center;margin-top:10px">
-    <div class="row" style="justify-content:space-between;margin-top:8px"><span class="muted" id="otpLeft">05:00</span><button class="linkish" data-act="otpresend">재전송 (앱+메일)</button></div>
-    <div class="err" id="otpErr"></div><button class="btn" data-act="otpgo" style="margin-top:10px">인증하기</button>`);
-  otpTimer(); setTimeout(()=>$("#otpCode")?.focus(), 200);
-}
-function otpTimer(){
-  clearInterval(otpTimer.t); let left = 300;
-  const tick = ()=>{ const el = $("#otpLeft"); if(!el){ clearInterval(otpTimer.t); return } el.textContent = left>0 ? `${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}` : "만료 · 처음부터 다시 해 주세요"; el.style.color = left<=30 ? "var(--urgent)" : ""; if(left--<=0) clearInterval(otpTimer.t) };
-  tick(); otpTimer.t = setInterval(tick, 1000);
+/* ═════════ 내 성적 (ON국민 기준, 직접 입력) ═════════ */
+const GP = {"A+":4.5,"A0":4.0,"B+":3.5,"B0":3.0,"C+":2.5,"C0":2.0,"D+":1.5,"D0":1.0,"F":0};
+const GRADES = ["A+","A0","B+","B0","C+","C0","D+","D0","F","P","NP"];
+const SEM_NM = {"1":"1학기","S":"여름학기","2":"2학기","W":"겨울학기"};
+const termLabel = id => { const [y,s2] = id.split("-"); return `${y}학년도 ${SEM_NM[s2]||s2}` };
+const termOrder = id => { const [y,s2] = id.split("-"); return +y*10 + ({"1":1,"S":2,"2":3,"W":4}[s2]||0) };
+function curTermId(){ const d = new Date(), y = d.getFullYear(), m = d.getMonth()+1; return m<=2 ? `${y-1}-2` : m<=7 ? `${y}-1` : `${y}-2` }
+function terms(){ return (doc().terms ||= []) }
+function termStats(list){
+  let gc=0, pts=0, earned=0;
+  for(const c of list){ const cr = +c.c||0; if(!c.g) continue;
+    if(c.g in GP){ gc += cr; pts += GP[c.g]*cr } if(c.g!=="F" && c.g!=="NP") earned += cr }
+  return { gpa: gc ? pts/gc : null, earned, gc };
 }
 function portalBox(){
-  const g = doc().portalGrades;
-  const form = `<div class="stack" style="margin-top:10px"><input id="pId" class="field" placeholder="ON국민 통합아이디" autocomplete="username" value="${esc(ME.ecampus?.username||"")}"><input id="pPw" class="field" type="password" placeholder="ON국민 비밀번호" autocomplete="current-password"></div>
-    <div class="err" id="pErr"></div><button class="btn" data-act="portalstart" style="margin-top:6px">ON국민 성적 불러오기</button>
-    <button class="linkbtn" data-act="portalexplore" style="margin-top:6px"><span>OTP 인증 후 30분 안이라면: 성적 화면 찾기</span><span class="muted">→</span></button>
-    <p class="note">비밀번호는 이번 로그인에만 쓰고 저장하지 않아요. ON국민은 로그인할 때 OTP 인증이 필요해서, 불러올 때마다 OTP 번호를 넣어야 해요. 로그인은 한 번만 시도해요(5번 틀리면 계정이 잠겨요).</p>`;
-  if(!g) return `<div class="box" style="margin-top:12px"><h5>ON국민 성적</h5><p class="note" style="margin-top:4px">ON국민의 <b>확정 성적</b>(현재 학기 평점·전체 평점·과목별 학점)을 불러와요.</p>${form}</div>`;
-  const cur = g.current || {}, tot = g.total || {};
-  const kpi = (label, x) => `<div class="pk"><div class="muted">${label}</div><div class="gpa">${x?.gpa!=null?Number(x.gpa).toFixed(2):"–"}<span> / 4.5</span></div><div class="muted" style="font-size:12px">${x?.credits!=null?`취득 ${x.credits}학점`:""}${x?.term?` · ${esc(x.term)}`:""}</div></div>`;
-  return `<div class="box gsum2" style="margin-top:12px">${kpi("현재 학기 평점", cur)}${kpi("전체 평점 (누적)", tot)}</div>
-    ${(cur.courses||[]).length?`<div class="box" style="padding:4px 16px;margin-top:10px">${cur.courses.map(c=>`<div class="frow"><span class="fi">${esc(c.name)}</span><span class="ff muted">${c.credit!=null?esc(String(c.credit))+"학점":""}</span><span class="fr"><b>${esc(c.grade||"미입력")}</b></span></div>`).join("")}</div>`:""}
-    <details class="box" style="margin-top:10px"><summary class="muted" style="font-size:14px">${g.updated?fmt(g.updated)+"에 불러옴 · ":""}다시 불러오기</summary>${form}</details>`;
+  const T = terms().slice().sort((a,b)=>termOrder(b.id)-termOrder(a.id));
+  const curId = curTermId(), cur = T.find(t=>t.id===curId) || T[0];
+  const all = termStats(T.flatMap(t=>t.courses||[]));
+  const cs = cur ? termStats(cur.courses||[]) : {gpa:null, earned:0};
+  const kpi = (label, x, sub) => `<div class="pk"><div class="muted">${label}</div><div class="gpa">${x.gpa!=null?x.gpa.toFixed(2):"–"}<span> / 4.5</span></div><div class="muted" style="font-size:12px">${sub}</div></div>`;
+  let h = `<div class="box gsum2" style="margin-top:12px">${kpi("현재 학기 평점", cs, cur?`${esc(termLabel(cur.id))} · ${cs.earned}학점`:"입력 전")}${kpi("전체 평점 (누적)", all, `취득 ${all.earned}학점 · ${T.length}개 학기`)}</div>`;
+  if(!T.length) return h + `<div class="box" style="margin-top:10px"><h5>ON국민 성적을 입력해 주세요</h5><p class="note" style="margin-top:4px">ON국민 → 현재 학기 성적에서 보이는 과목명·학점·등급을 옮겨 적으면 평점을 계산해요. 지난 학기는 한 번만 넣어 두면 전체 평점에 계속 반영돼요.</p><button class="btn" data-act="termedit" data-t="${curId}" style="margin-top:10px">${esc(termLabel(curId))} 입력하기</button></div>`;
+  h += `<div class="sec"><h3>${esc(termLabel(cur.id))}</h3><button class="more linkish" data-act="termedit" data-t="${cur.id}">수정</button></div>`;
+  h += (cur.courses||[]).length ? `<div class="box" style="padding:4px 16px">${cur.courses.map(c=>`<div class="frow"><span class="fi">${esc(c.n)}</span><span class="ff muted">${c.c}학점</span><span class="fr"><b>${esc(c.g||"–")}</b></span></div>`).join("")}</div>` : `<p class="note" style="margin:6px 4px">과목이 없어요.</p>`;
+  const past = T.filter(t=>t!==cur);
+  h += `<div class="sec"><h3>학기별</h3><button class="more linkish" data-act="termadd">+ 학기 추가</button></div>`;
+  h += past.length ? `<div class="box" style="padding:4px 16px">${past.map(t=>{ const st = termStats(t.courses||[]); return `<button class="frow" data-act="termedit" data-t="${t.id}" style="width:100%;text-align:left"><span class="fi">${esc(termLabel(t.id))}</span><span class="ff muted">${st.earned}학점</span><span class="fr"><b>${st.gpa!=null?st.gpa.toFixed(2):"–"}</b></span></button>` }).join("")}</div>` : `<p class="note" style="margin:6px 4px">지난 학기를 추가하면 전체 평점이 정확해져요.</p>`;
+  return h;
+}
+function gradeSel(v){ return `<select class="gsel">${["",...GRADES].map(g=>`<option value="${g}" ${g===(v||"")?"selected":""}>${g||"미정"}</option>`).join("")}</select>` }
+function crSel(v){ return `<select class="csel">${[0.5,1,2,3,4,5,6].map(c=>`<option value="${c}" ${+v===c?"selected":""}>${c}학점</option>`).join("")}</select>` }
+function courseRow(c={n:"",c:3,g:""}){ return `<div class="crow2"><input class="field cn" value="${esc(c.n)}" placeholder="과목명">${crSel(c.c)}${gradeSel(c.g)}<button class="linkish danger" data-act="crowdel" aria-label="삭제">✕</button></div>` }
+function termSheet(id){
+  const t = terms().find(x=>x.id===id) || {id, courses:[]};
+  sheet(`<div class="sh-title">${esc(termLabel(id))} 성적</div><p class="note" style="margin-top:0">ON국민 성적 화면을 보고 과목별 학점과 등급을 골라 주세요. P/NP 과목은 평점에서 빠지고, P는 이수 학점에 들어가요.</p>
+    <div id="crows">${(t.courses.length?t.courses:[{n:"",c:3,g:""}]).map(courseRow).join("")}</div>
+    <div class="row" style="gap:12px;margin-top:8px"><button class="linkish" data-act="crowadd">+ 과목 추가</button>${id===curTermId() && (D().courses||[]).length?`<button class="linkish" data-act="crowecampus">eCampus 과목 불러오기</button>`:""}</div>
+    <div class="err" id="tErr"></div>
+    <button class="btn" data-act="termsave" data-t="${id}" style="margin-top:14px">저장</button>
+    ${terms().some(x=>x.id===id)?`<button class="linkish danger" data-act="termdel" data-t="${id}" style="margin-top:12px">이 학기 삭제</button>`:""}`);
+}
+function termAddSheet(){
+  const y = new Date().getFullYear(), have = new Set(terms().map(t=>t.id));
+  const opts = [];
+  for(let yy=y; yy>=y-6; yy--) for(const s2 of ["W","2","S","1"]){ const id = `${yy}-${s2}`; if(termOrder(id) <= termOrder(curTermId()) && !have.has(id)) opts.push(id) }
+  sheet(`<div class="sh-title">학기 추가</div><div class="chips" style="margin-top:8px">${opts.slice(0,28).map(id=>`<button class="chip" data-act="termedit" data-t="${id}">${esc(termLabel(id))}</button>`).join("")}</div>`);
 }
 function studyGrades(){
   const groups = courseGroups(), open = (ui.gopen ||= {});
@@ -1267,36 +1291,22 @@ document.addEventListener("click", async ev=>{
   if(a==="link"){ close(); onboardEcampus(true) }
   if(a==="unlink"){ if(!confirm("eCampus 연결을 해제할까요? 저장된 토큰과 수집한 과제·성적이 지워져요.")) return; await fn("unlink").catch(e=>toast(e.message)); close(); await loadMe(); toast("연결을 해제했어요") }
   if(a==="testpush") testPush();
+  if(a==="termedit"){ termSheet(act.dataset.t); return }
+  if(a==="termadd"){ termAddSheet(); return }
+  if(a==="crowadd"){ $("#crows").insertAdjacentHTML("beforeend", courseRow()); return }
+  if(a==="crowdel"){ act.closest(".crow2").remove(); return }
+  if(a==="crowecampus"){ const have = new Set([...document.querySelectorAll("#crows .cn")].map(x=>x.value.trim())); [...document.querySelectorAll("#crows .crow2")].filter(r=>!r.querySelector(".cn").value.trim()).forEach(r=>r.remove()); (D().courses||[]).filter(n=>!have.has(n)).forEach(n=>$("#crows").insertAdjacentHTML("beforeend", courseRow({n, c:3, g:""}))); return }
+  if(a==="termsave"){
+    const id = act.dataset.t, rows = [...document.querySelectorAll("#crows .crow2")].map(r=>({n:r.querySelector(".cn").value.trim().slice(0,60), c:+r.querySelector(".csel").value, g:r.querySelector(".gsel").value})).filter(r=>r.n);
+    if(!rows.length){ $("#tErr").textContent = "과목을 하나 이상 입력해 주세요."; return }
+    const T = terms(), i = T.findIndex(x=>x.id===id);
+    if(i>=0) T[i].courses = rows; else T.push({id, courses:rows});
+    try{ await saveDocNow(); close(); render(); toast("저장했어요") }catch(e){ $("#tErr").textContent = e.message }
+    return
+  }
+  if(a==="termdel"){ if(confirm(`${termLabel(act.dataset.t)} 성적을 삭제할까요?`)){ ME.doc.terms = terms().filter(x=>x.id!==act.dataset.t); await saveDocNow().catch(e=>toast(e.message)); close(); render() } return }
   if(a==="copydiag"){ const t = $("#diagTxt").textContent; navigator.clipboard?.writeText(t).then(()=>toast("복사했어요")).catch(()=>{ const r = document.createRange(); r.selectNodeContents($("#diagTxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("선택된 글을 길게 눌러 복사해 주세요") }) }
-  if(a==="portalstart"){
-    const id = $("#pId").value.trim(), pw = $("#pPw").value; $("#pErr").textContent = "";
-    if(!id || !pw){ $("#pErr").textContent = "통합아이디와 비밀번호를 입력해 주세요."; return }
-    act.disabled = true; act.textContent = "ON국민에 로그인하는 중…";
-    try{ const r = await fn("portal_start", {username:id, password:pw}); $("#pPw").value = ""; otpSheet(r.channel) }
-    catch(e){ $("#pErr").textContent = e.message }
-    act.disabled = false; act.textContent = "ON국민 성적 불러오기";
-  }
-  if(a==="portalexplore"){
-    act.disabled = true; const sp = act.firstElementChild, old = sp.textContent; sp.textContent = "성적 화면 찾는 중… (최대 1분)";
-    try{ const r = await fn("portal_explore"); const txt = JSON.stringify(r.structure, null, 1);
-      sheet(`<div class="sh-title">성적 화면 찾기 결과</div><p class="note" style="margin-top:0">메뉴 이름·주소·항목 이름만 있어요(성적 값 없음). '복사'해서 대화창에 붙여 넣어 주세요.</p>
-        <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`) }
-    catch(e){ toast(e.message) }
-    act.disabled = false; sp.textContent = old;
-  }
-  if(a==="otpresend"){ act.disabled = true; try{ await fn("portal_resend"); toast("앱과 메일로 다시 보냈어요"); otpTimer() }catch(e){ toast(e.message) } act.disabled = false }
-  if(a==="otpgo"){
-    const code = $("#otpCode").value.trim(); $("#otpErr").textContent = "";
-    if(!/^\d{6}$/.test(code)){ $("#otpErr").textContent = "6자리 숫자를 입력해 주세요."; return }
-    act.disabled = true; act.textContent = "확인 중…";
-    try{
-      const r = await fn("portal_otp", {code});
-      clearInterval(otpTimer.t);
-      const txt = JSON.stringify(r.structure, null, 1);
-      sheet(`<div class="sh-title">✅ OTP 인증 완료</div><p class="note" style="margin-top:0">ON국민에 로그인했어요. 이제 성적 화면을 찾아야 해요. 아래 내용(메뉴·주소 이름만, 숫자·아이디는 가림)을 '복사'해서 대화창에 붙여 넣어 주세요. 로그인 상태는 30분 동안만 유지돼요.</p>
-        <button class="btn" data-act="copydiag" style="margin:8px 0">복사</button><pre class="orig" style="font-size:11px;max-height:55vh;overflow:auto;white-space:pre-wrap" id="diagTxt">${esc(txt)}</pre>`);
-    }catch(e){ $("#otpErr").textContent = e.message; act.disabled = false; act.textContent = "인증하기" }
-  }
+
   if(a==="caladd"){
     const u = $("#calUrl").value.trim(), cals = (doc().cals ||= []);
     $("#calErr").textContent = "";
