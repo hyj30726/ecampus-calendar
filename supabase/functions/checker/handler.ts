@@ -4,7 +4,7 @@
 //   {"mode":"programs"}                 학교 프로그램 수집 (25분에 한 번만 실제 수집)
 //   {"mode":"user", "user": uid, "brief"?: true}
 import { vapid } from "../_shared/db.ts";
-import { Cfg, collectPrograms, Ecampus, Notifier, nowTs, Summarizer, WebFlow } from "../_shared/core.ts";
+import { Cfg, collectPrograms, Ecampus, htmlToText, Notifier, nowTs, Summarizer, WebFlow } from "../_shared/core.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { processUser } from "../_shared/process.ts";
 
@@ -122,6 +122,34 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
         ssoPage = res.html.replace(/diag-not-a-password/g, "***").replace(/\s+/g, " ").slice(0, 2500);
       } catch (e) { ssoPage = String(e); }
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
+    }
+
+    if (body.mode === "diag_portal" && okAdmin) {
+      // ON국민 포털 구조 파악 (계정 없이, 공개 페이지의 주소·폼·스크립트 이름만)
+      const hops: any[] = [];
+      const wf = new WebFlow((h) => hops.push(h));
+      const urls = body.urls || ["https://portal.kookmin.ac.kr/", "https://portal.kookmin.ac.kr/por/ln", "https://ktis.kookmin.ac.kr/"];
+      const out: any = {};
+      for (const u of urls) {
+        try {
+          const r = await wf.go(u, {}, 8);
+          const h = r.html || "";
+          const scripts = [...h.matchAll(/<script[^>]*src=["']([^"']+)["']/gi)].map((m) => m[1]).slice(0, 25);
+          const forms = [...h.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].map((m) => ({
+            attrs: m[1].replace(/\s+/g, " ").slice(0, 200), inputs: [...m[2].matchAll(/name=["']([^"']+)["']/gi)].map((x) => x[1]).slice(0, 20) }));
+          const paths = [...new Set([...h.matchAll(/["'`](\/[A-Za-z0-9_\-\/.]+(?:\.do|\.jsp|\.json|api\/[A-Za-z0-9_\-\/]+))["'`]/g)].map((m) => m[1]))].slice(0, 60);
+          let jsPaths: string[] = [];
+          for (const sc of scripts.filter((x) => !/jquery|polyfill|vendor|chunk-vendors/i.test(x)).slice(0, 4)) {
+            try {
+              const js = await (await fetch(new URL(sc, r.url).href, { headers: { "user-agent": "Mozilla/5.0" } })).text();
+              jsPaths.push(...[...js.matchAll(/["'`](\/[A-Za-z0-9_\-\/.]{3,80}(?:\.do|\.json|api\/[A-Za-z0-9_\-\/]+|sso[A-Za-z0-9_\-\/.]*))["'`]/g)].map((m) => m[1]));
+            } catch (_) { /* */ }
+          }
+          jsPaths = [...new Set(jsPaths)].filter((x) => /sung|grade|scor|sj|login|sso|auth|api/i.test(x)).slice(0, 80);
+          out[u] = { final: r.url, status: r.status, title: /<title>([^<]*)/i.exec(h)?.[1], len: h.length, scripts, forms, paths, jsPaths, text: htmlToText(h).slice(0, 300) };
+        } catch (e) { out[u] = { error: String(e).slice(0, 200) }; }
+      }
+      return json(200, { hops: hops.slice(0, 30), out });
     }
 
     if (body.mode === "diag_push" && okAdmin) {
