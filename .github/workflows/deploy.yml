@@ -113,6 +113,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: docs
-      - id: deploy
+      - id: deploy1
         uses: actions/deploy-pages@v4
+        continue-on-error: true      # GitHub 쪽 일시 오류가 가끔 나서 한 번 더 시도해요
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - id: deploy
+        run: echo "page_url=${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url }}" >> "$GITHUB_OUTPUT"
       - run: echo "::notice::앱 주소 → ${{ steps.deploy.outputs.page_url }}"
