@@ -300,3 +300,28 @@ export async function exploreKep(wf: WebFlow, menuId = "M102948") {
   out.calls = [...urls].slice(0, 80).map((x) => maskText(x));
   return out;
 }
+
+export async function exploreKep2(wf: WebFlow) {
+  const base = "https://kep.kookmin.ac.kr/nx/";
+  const out: any = { files: {}, services: [], urls: [], tx: [], menu: [] };
+  const queue = ["portal.xadl.js"];
+  const seen = new Set<string>();
+  while (queue.length && seen.size < 9) {
+    const f = queue.shift()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const r = await wf.go(new URL(f, base).href).catch(() => ({ status: 0, html: "" } as any));
+    const t: string = r.html || "";
+    out.files[f] = { status: r.status, len: t.length };
+    for (const m of t.matchAll(/_addService\(([^)]{0,200})\)/g)) out.services.push(m[1].replace(/\s+/g, " "));
+    for (const m of t.matchAll(/(?:_include|include|_addIncludeScript)\s*\(\s*["']([^"']+)["']/g)) {
+      const inc = m[1].replace(/^lib::/, "lib/").replace(/^(\w+)::/, "$1/");
+      if (!/nexacro17lib/.test(inc)) queue.push(inc.endsWith(".js") ? inc : inc + ".js");
+    }
+    for (const m of t.matchAll(/["']([^"'\s]{2,90}\.(?:do|jsp|json))(?:\?[^"']*)?["']/g)) out.urls.push(`${f}: ${m[1]}`);
+    for (const m of t.matchAll(/[^\n;]{0,60}transaction\s*\([^\n;]{0,160}/g)) out.tx.push(`${f}: ${m[0].replace(/\s+/g, " ").trim()}`);
+    for (const m of t.matchAll(/[^\n;]{0,70}(?:MENU_ID|menuId|MENU_URL|menuUrl|PGM_PATH|formurl|FORM_URL|\.xfdl)[^\n;]{0,110}/gi)) out.menu.push(`${f}: ${m[0].replace(/\s+/g, " ").trim()}`);
+  }
+  for (const k of ["urls", "tx", "menu", "services"]) out[k] = [...new Set(out[k] as string[])].slice(0, 45).map((x) => maskText(x));
+  return out;
+}
