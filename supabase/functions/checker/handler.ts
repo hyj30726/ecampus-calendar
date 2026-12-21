@@ -3,7 +3,7 @@
 //   {"mode":"dispatch", "brief"?: true} 5분마다 / 아침 8시: 학교 프로그램 갱신 + 사용자별 실행 요청
 //   {"mode":"programs"}                 학교 프로그램 수집 (25분에 한 번만 실제 수집)
 //   {"mode":"user", "user": uid, "brief"?: true}
-import { Cfg, collectPrograms, Ecampus, nowTs, Summarizer } from "../_shared/core.ts";
+import { Cfg, collectPrograms, Ecampus, nowTs, Summarizer, WebFlow } from "../_shared/core.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { processUser } from "../_shared/process.ts";
 
@@ -96,6 +96,31 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       try { await Ecampus.webLoginToken(c, "diag_nouser_0000", "diag-not-a-password", (h) => hops.push(h)); result = "token?!"; }
       catch (e) { result = String((e as Error).message); }
       return json(200, { result, hops });
+    }
+
+    if (body.mode === "diag3" && okAdmin) {
+      // 계정 없이: 앱 연결 서비스 이름 후보 확인 + SSO 오류 화면 원문 일부
+      const names = ["moodle_mobile_app", "local_mobile", "coursemos", "local_coursemos", "coursemos_mobile_app", "coursemos_app",
+        "ubion", "local_ubion", "ubion_mobile", "ubapp", "local_ubapp", "kookmin", "kmu", "ecampus", "kmu_ecampus", "mobile_app", "moodle_mobile"];
+      const svc: Record<string, string> = {};
+      await Promise.all(names.map(async (n) => {
+        const r = await fetch(`${c.base}/admin/tool/mobile/launch.php?service=${n}&passport=12345&urlscheme=moodlemobile`, { redirect: "manual", headers: { "user-agent": "Mozilla/5.0 (iPhone)" } });
+        const t = r.status >= 300 && r.status < 400 ? (r.headers.get("location") || "") : (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+        const err = /(오류|error)[^.]{0,0}/i.test(t) ? (/<p class="errormessage">|errormessage/.test(t) ? "" : "") : "";
+        svc[n] = `${r.status} ${t.slice(0, 90)}${err}`;
+      }));
+      // 공개 설정 전체 (앱 관련)
+      const pc = await Ecampus.publicConfig(c);
+      let ssoPage = "";
+      try {
+        const flow = new WebFlow();
+        const p0 = await flow.go(`${c.base}/login/index.php`);
+        const lt = /name=["']logintoken["'][^>]*value=["']([^"']*)["']/i.exec(p0.html)?.[1] ?? "";
+        const res = await flow.go(`${c.base}/magicsso/requestAuth.php`, { method: "POST", referer: `${c.base}/login/index.php`,
+          body: new URLSearchParams({ anchor: "", logintoken: lt, loginId: "diag_nouser_0000", loginPwd: "diag-not-a-password" }) });
+        ssoPage = res.html.replace(/diag-not-a-password/g, "***").replace(/\s+/g, " ").slice(0, 2500);
+      } catch (e) { ssoPage = String(e); }
+      return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
     if (body.mode === "programs") {
