@@ -78,7 +78,7 @@ jobs:
       - name: 비밀값 생성·예약 실행 연결 + 첫 수집
         if: steps.cfg.outputs.ready == 'true'
         run: |
-          KEYS=$(supabase projects api-keys --project-ref "$REF" -o json)
+          KEYS=$(supabase projects api-keys --project-ref "$REF" --reveal -o json)
           SERVICE=$(echo "$KEYS" | jq -r '[.[] | select(.name=="service_role")][0].api_key // empty')
           [ -n "$SERVICE" ] || SERVICE=$(echo "$KEYS" | jq -r '[.[] | select(.api_key|startswith("sb_secret_"))][0].api_key')
           echo "::add-mask::$SERVICE"
