@@ -129,7 +129,7 @@ export function maskText(t: string, username = "") {
   let x = username ? t.split(username).join("[ID]") : t;
   return x.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[이메일]")
     .replace(/01\d[-\s.]?[\d*]{3,4}[-\s.]?[\d*]{4}/g, "[전화번호]")
-    .replace(/(^|[^A-Za-z_])(\d{3,})/g, (_m, p, d) => p + "#".repeat(Math.min(d.length, 4)));   // P002427 같은 화면 번호는 남김
+    .replace(/(?<![A-Za-z_\d])\d{3,}/g, (d) => "#".repeat(Math.min(d.length, 4)));   // P002427 같은 화면 번호는 남김
 }
 export function otpStructure(html: string, url: string, username: string) {
   const m = (s: string) => maskText(s, username);
