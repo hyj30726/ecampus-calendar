@@ -124,6 +124,20 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
+    if (body.mode === "diag_fetch" && okAdmin) {
+      // 공개 페이지 원문 일부 (구조 파악용, 포털 도메인만)
+      const out: Record<string, unknown> = {};
+      for (const u of (body.urls || []).slice(0, 6)) {
+        if (!/^https:\/\/portal\.kookmin\.ac\.kr\//.test(u)) continue;
+        try {
+          const r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0", "x-requested-with": "XMLHttpRequest" } });
+          const t = await r.text();
+          out[u] = { status: r.status, len: t.length, body: t.replace(/\s+/g, " ").slice(0, body.max || 12000) };
+        } catch (e) { out[u] = String(e); }
+      }
+      return json(200, out);
+    }
+
     if (body.mode === "diag_portal2" && okAdmin) {
       // 로그인 페이지 안의 스크립트에서 로그인 관련 부분만 (공개 페이지)
       const h = await (await fetch("https://portal.kookmin.ac.kr/por/ln", { headers: { "user-agent": "Mozilla/5.0" } })).text();
