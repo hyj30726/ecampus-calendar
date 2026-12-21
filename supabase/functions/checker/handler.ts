@@ -3,7 +3,7 @@
 //   {"mode":"dispatch", "brief"?: true} 5분마다 / 아침 8시: 학교 프로그램 갱신 + 사용자별 실행 요청
 //   {"mode":"programs"}                 학교 프로그램 수집 (25분에 한 번만 실제 수집)
 //   {"mode":"user", "user": uid, "brief"?: true}
-import { Cfg, collectPrograms, htmlToText, nowTs, Summarizer } from "../_shared/core.ts";
+import { Cfg, collectPrograms, Ecampus, nowTs, Summarizer } from "../_shared/core.ts";
 import { type Db, ensureSecrets } from "../_shared/db.ts";
 import { processUser } from "../_shared/process.ts";
 
@@ -90,38 +90,12 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
     }
 
     if (body.mode === "diag2" && okAdmin) {
-      // 가짜 계정으로 로그인 과정을 따라가며 단계별 응답 구조만 기록 (실제 계정 정보 없음)
+      // 가짜 계정으로 로그인 과정을 끝까지 따라가며 단계만 기록 (실제 계정 정보 없음)
       const hops: any[] = [];
-      const jar = new Map<string, string>();
-      const keep = (r: Response) => { for (const sc of r.headers.getSetCookie()) { const kv = sc.split(";")[0]; const i = kv.indexOf("="); if (i > 0) jar.set(kv.slice(0, i), kv.slice(i + 1)); } };
-      const ck = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const brief = (html: string) => ({
-        forms: [...html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)].map((m) => m[1].replace(/\s+/g, " ").slice(0, 200) + " | inputs: " +
-          [...m[2].matchAll(/<input\b[^>]*name=["']([^"']+)["'][^>]*>/gi)].map((i) => i[1]).join(",")),
-        scripts: [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1].replace(/\s+/g, " "))
-          .filter((t) => /location|submit|login|sso|encrypt|rsa|crypt|alert/i.test(t) && !/M\.cfg|videojs/.test(t)).map((t) => t.slice(0, 700)).slice(0, 4),
-        text: htmlToText(html).slice(0, 300),
-      });
-      const r0 = await fetch(`${c.base}/login/index.php`, { headers: { "user-agent": "Mozilla/5.0 (iPhone)" } });
-      keep(r0);
-      const h0 = await r0.text();
-      const lt = /name=["']logintoken["'][^>]*value=["']([^"']*)["']/i.exec(h0)?.[1] ?? "";
-      const loginScript = [...h0.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).find((t) => /form-login|loginbutton|submitHandler/.test(t)) || "";
-      const at = loginScript.indexOf("form-login");
-      hops.push({ step: "login-page-script", script: loginScript.replace(/\s+/g, " ").slice(Math.max(0, at - 100), at + 2500) });
-      let url = `${c.base}/magicsso/requestAuth.php`;
-      let init: RequestInit = { method: "POST", body: new URLSearchParams({ anchor: "", logintoken: lt, loginId: "diag_nouser_0000", loginPwd: "diag-not-a-password" }),
-        headers: { "content-type": "application/x-www-form-urlencoded", referer: `${c.base}/login/index.php` } };
-      for (let i = 0; i < 8; i++) {
-        const r = await fetch(url, { ...init, redirect: "manual", headers: { "user-agent": "Mozilla/5.0 (iPhone)", ...(init.headers || {}), cookie: ck() } });
-        keep(r);
-        const loc = r.headers.get("location");
-        const html = r.status >= 300 && r.status < 400 ? "" : await r.text();
-        hops.push({ step: i, url: url.replace(/[?].*$/, "?…"), status: r.status, location: loc, cookies: [...jar.keys()], ...(html ? brief(html) : {}) });
-        if (!loc) break;
-        url = new URL(loc, url).toString(); init = {};
-      }
-      return json(200, { hops });
+      let result = "";
+      try { await Ecampus.webLoginToken(c, "diag_nouser_0000", "diag-not-a-password", (h) => hops.push(h)); result = "token?!"; }
+      catch (e) { result = String((e as Error).message); }
+      return json(200, { result, hops });
     }
 
     if (body.mode === "programs") {

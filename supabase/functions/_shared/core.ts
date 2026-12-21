@@ -193,6 +193,71 @@ ${notices || "(없음)"}
 export class EcampusError extends Error {}
 export class TokenInvalid extends EcampusError {}
 
+// 브라우저 흉내: 호스트별 쿠키, 리다이렉트, 자동 제출 폼(onload / goNext() 등)
+export class WebFlow {
+  jar = new Map<string, Map<string, string>>();
+  lastAlert = "";
+  constructor(private trace?: (h: any) => void) {}
+  private cookie(url: string) {
+    return [...(this.jar.get(new URL(url).host) ?? new Map()).entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+  }
+  private keep(url: string, r: Response) {
+    const host = new URL(url).host;
+    const m = this.jar.get(host) ?? new Map<string, string>();
+    for (const sc of r.headers.getSetCookie()) {
+      const kv = sc.split(";")[0]; const i = kv.indexOf("=");
+      if (i > 0) m.set(kv.slice(0, i).trim(), kv.slice(i + 1).trim());
+    }
+    this.jar.set(host, m);
+  }
+  // 자동으로 제출되는 폼 찾기: <body onload="...submit"> 또는 스크립트에서 submit() 호출
+  static autoForm(html: string, base: string) {
+    const autosubmit = /\.submit\(\)/.test(html) && (/onload\s*=|goNext\s*\(|document\.\w+\.submit|getElementById\([^)]*\)\.submit|\$\(\s*document\s*\)\.ready|window\.onload/i.test(html));
+    if (!autosubmit) return null;
+    const fm = /<form\b([^>]*)>([\s\S]*?)<\/form>/i.exec(html);
+    if (!fm) return null;
+    const attr = (src: string, k: string) => (new RegExp(`\\b${k}\\s*=\\s*["']([^"']*)["']`, "i").exec(src) || [])[1];
+    const jsAction = /\.action\s*=\s*["']([^"']+)["']/.exec(html)?.[1];
+    const action = new URL(unescapeHtml(jsAction || attr(fm[1], "action") || base), base).toString();
+    const method = (attr(fm[1], "method") || "post").toUpperCase();
+    const fields = new URLSearchParams();
+    for (const im of fm[2].matchAll(/<input\b([^>]*)>/gi)) {
+      const name = attr(im[1], "name");
+      if (name) fields.append(name, unescapeHtml(attr(im[1], "value") ?? ""));
+    }
+    for (const ta of fm[2].matchAll(/<textarea\b([^>]*)>([\s\S]*?)<\/textarea>/gi)) {
+      const name = attr(ta[1], "name"); if (name) fields.append(name, unescapeHtml(ta[2]));
+    }
+    return { action, method, fields };
+  }
+  async go(url: string, init: { method?: string; body?: URLSearchParams; referer?: string } = {}, maxSteps = 14) {
+    let cur = url, method = init.method || "GET", body: URLSearchParams | undefined = init.body, referer = init.referer;
+    for (let i = 0; i < maxSteps; i++) {
+      const headers: Record<string, string> = { "user-agent": UA, cookie: this.cookie(cur) };
+      if (body) headers["content-type"] = "application/x-www-form-urlencoded";
+      if (referer) headers.referer = referer;
+      const res = await fetch(cur, { method, body: method === "GET" ? undefined : body, headers, redirect: "manual" });
+      this.keep(cur, res);
+      const loc = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && loc) {
+        await res.body?.cancel();
+        this.trace?.({ i, url: cur.replace(/[?].*$/, ""), status: res.status, location: loc.replace(/token=.*/, "token=…").slice(0, 120) });
+        if (!/^https?:/i.test(loc) && /^[a-z][a-z0-9+.-]*:/i.test(loc)) return { url: loc, status: res.status, html: "" };  // moodlemobile://
+        referer = cur; cur = new URL(loc, cur).toString(); method = "GET"; body = undefined;
+        continue;
+      }
+      const html = await res.text();
+      const al = /alert\(\s*["']([^"']{2,200})["']\s*\)/.exec(html)?.[1];
+      if (al) this.lastAlert = al;
+      const next = WebFlow.autoForm(html, cur);
+      this.trace?.({ i, url: cur.replace(/[?].*$/, ""), status: res.status, autoForm: next ? next.action.replace(/[?].*$/, "") + " [" + [...next.fields.keys()].join(",") + "]" : null, alert: al || null, text: next ? "" : htmlToText(html).slice(0, 160) });
+      if (!next) return { url: cur, status: res.status, html };
+      referer = cur; cur = next.action; method = next.method; body = next.fields;
+    }
+    throw new EcampusError("eCampus 로그인 단계가 너무 길어요. (코드: flow-too-long)");
+  }
+}
+
 const LECTURE_MODS = new Set(["vod", "video", "xncommons", "ubvod", "movie", "econtents", "lcms", "hvp", "h5pactivity",
   "scorm", "ubfile", "vimeo", "youtube", "zoom"]);
 const CLOSE_IDS = new Set(["timeclose", "duedate", "viewend", "enddate", "deadline", "timeend", "cutoffdate"]);
@@ -213,63 +278,26 @@ export class Ecampus {
   }
 
   // 웹사이트와 같은 방식(국민대 magicsso)으로 로그인한 뒤, Moodle 모바일 앱 연결(launch.php)로 토큰을 받아요.
-  static async webLoginToken(c: Cfg, username: string, password: string): Promise<string> {
-    const jar = new Map<string, Map<string, string>>();   // host → cookies
-    const store = (url: string, r: Response) => {
-      const host = new URL(url).host;
-      const m = jar.get(host) ?? new Map<string, string>();
-      for (const sc of r.headers.getSetCookie()) {
-        const [kv] = sc.split(";");
-        const i = kv.indexOf("=");
-        if (i > 0) m.set(kv.slice(0, i).trim(), kv.slice(i + 1).trim());
-      }
-      jar.set(host, m);
-    };
-    const cookie = (url: string) => [...(jar.get(new URL(url).host) ?? new Map()).entries()].map(([k, v]) => `${k}=${v}`).join("; ");
-    const go = async (url: string, init: RequestInit = {}, hops = 8): Promise<{ url: string; res: Response }> => {
-      let cur = url, opt: RequestInit = init;
-      for (let i = 0; i <= hops; i++) {
-        const res = await fetch(cur, { ...opt, redirect: "manual",
-          headers: { "user-agent": UA, ...(opt.headers || {}), cookie: cookie(cur) } });
-        store(cur, res);
-        const loc = res.headers.get("location");
-        if (res.status >= 300 && res.status < 400 && loc) {
-          if (!/^https?:/i.test(loc)) {           // moodlemobile:// 같은 앱 주소는 여기서 멈춰요
-            if (/^[a-z][a-z0-9+.-]*:/i.test(loc)) return { url: loc, res };
-            cur = new URL(loc, cur).toString();
-          } else cur = loc;
-          await res.body?.cancel();
-          opt = {};                                  // 리다이렉트는 GET
-          continue;
-        }
-        return { url: cur, res };
-      }
-      throw new EcampusError("eCampus 로그인 중 이동이 너무 많아요. (코드: redirect-loop)");
-    };
-
-    // 1) 로그인 화면에서 logintoken 받기
-    const first = await go(`${c.base}/login/index.php`);
-    const html = await first.res.text();
+  // 브라우저처럼: 리다이렉트를 따라가고, 자바스크립트로 자동 제출되는 숨은 폼(SSO 중계)도 대신 제출해요.
+  static async webLoginToken(c: Cfg, username: string, password: string, trace?: (h: any) => void): Promise<string> {
+    const flow = new WebFlow(trace);
+    const first = await flow.go(`${c.base}/login/index.php`);
+    const html = first.html;
     const lt = /name=["']logintoken["'][^>]*value=["']([^"']*)["']/i.exec(html)?.[1] ?? "";
     const action = /<form[^>]*class=["'][^"']*login[^"']*["'][^>]*action=["']([^"']+)["']/i.exec(html)?.[1] ?? "/magicsso/requestAuth.php";
-    // 2) 웹 로그인 (비밀번호는 이 요청에만 쓰여요)
-    const after = await go(new URL(action, c.base).toString(), {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", referer: `${c.base}/login/index.php` },
+    const done = await flow.go(new URL(action, c.base).toString(), {
+      method: "POST", referer: `${c.base}/login/index.php`,
       body: new URLSearchParams({ anchor: "", logintoken: lt, loginId: username, loginPwd: password }),
     });
-    const afterText = after.url.startsWith("http") ? await after.res.text() : "";
-    if (/\/login\/index\.php/.test(after.url) || /name=["']loginPwd["']/.test(afterText)) {
-      const msg = /class=["'][^"']*(?:alert|error|loginerrors)[^"']*["'][^>]*>([\s\S]{0,200}?)<\//i.exec(afterText)?.[1];
-      throw new EcampusError(`아이디 또는 비밀번호가 맞지 않아요.${msg ? " (학교 안내: " + htmlToText(msg).slice(0, 80) + ")" : ""} (코드: web-invalid)`);
-    }
-    // 3) 모바일 앱 연결로 토큰 받기
     const passport = String(Math.random()).slice(2, 12);
-    const launch = await go(`${c.base}/admin/tool/mobile/launch.php?service=${encodeURIComponent(c.service)}&passport=${passport}&urlscheme=moodlemobile`);
-    const m = /token=([A-Za-z0-9+/=]+)/.exec(launch.url);
+    const launch = await flow.go(`${c.base}/admin/tool/mobile/launch.php?service=${encodeURIComponent(c.service)}&passport=${passport}&urlscheme=moodlemobile`);
+    const m = /token=([A-Za-z0-9+/=%]+)/.exec(launch.url);
     if (!m) {
-      const t = launch.url.startsWith("http") ? htmlToText(await launch.res.text()).slice(0, 120) : launch.url.slice(0, 60);
-      throw new EcampusError(`로그인은 됐지만 앱 연결 토큰을 받지 못했어요. (코드: launch-${launch.res.status}: ${t})`);
+      if (/\/login\/index\.php/.test(launch.url) || /name=["'](loginPwd|password)["'][^>]*type=["']password/i.test(launch.html)) {
+        const said = flow.lastAlert || /class=["'][^"']*(?:alert|error|loginerrors)[^"']*["'][^>]*>([\s\S]{0,200}?)<\//i.exec(done.html)?.[1];
+        throw new EcampusError(`아이디 또는 비밀번호가 맞지 않아요.${said ? " (학교 안내: " + htmlToText(said).slice(0, 80) + ")" : ""} (코드: web-invalid)`);
+      }
+      throw new EcampusError(`로그인은 됐지만 앱 연결 토큰을 받지 못했어요. (코드: launch-${launch.status}: ${htmlToText(launch.html).slice(0, 100) || launch.url.slice(0, 60)})`);
     }
     const parts = atob(decodeURIComponent(m[1])).split(":::");
     if (!parts[1]) throw new EcampusError("앱 연결 토큰 형식이 예상과 달라요. (코드: launch-format)");
