@@ -188,6 +188,8 @@ nav.tabs .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--c-due
 .calrow{display:flex;align-items:center;gap:10px;padding:12px 2px;border-top:1px solid var(--line)}.calrow:first-child{border-top:0}
 .calrow .nm{flex:1;min-width:0}.calrow small{display:block;color:var(--sub);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .timein{font:inherit;font-size:15px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.photos{display:flex;flex-direction:column;gap:10px}
+.photos img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--soft)}
 .pushstate{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:4px 0 10px}
 .orig{white-space:pre-wrap;line-height:1.7;font-size:14.5px;color:var(--ink2);background:var(--soft);border-radius:14px;padding:16px;max-height:none}
 .linkbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:650;margin-top:8px;text-decoration:none;color:var(--ink)}
@@ -1096,12 +1098,26 @@ async function saveEvent(id){
 
 /* ═════════ 상세 시트 ═════════ */
 function sheet(html){ $("#sheetBody").innerHTML = html; $("#sheet").classList.remove("hidden"); $("#sheet .panel").scrollTop = 0 }
+/* 공지에 올라온 사진(포스터)만 골라 그대로 보여 주기 */
+function origImages(html){
+  if(!html) return [];
+  const d = new DOMParser().parseFromString("<div>"+html+"</div>", "text/html");
+  const ec = (()=>{ try{ return new URL(CFG.ecampus||"https://ecampus.kookmin.ac.kr").host }catch(e){ return "" } })();
+  return [...d.querySelectorAll("img")].map(i=>i.getAttribute("src")||"").filter(u=>/^https:\/\//.test(u) && (()=>{ try{ return new URL(u).host!==ec }catch(e){ return false } })()).slice(0,12);
+}
+function photoBlock(html, label="공지 원문"){
+  const imgs = origImages(html);
+  if(!imgs.length) return "";
+  return `<div class="block"><h4>${label} <span class="muted" style="font-weight:400">· 사진 ${imgs.length}장, 누르면 크게 보기</span></h4>
+    <div class="photos">${imgs.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer"><img src="${esc(u)}" loading="lazy" referrerpolicy="no-referrer" alt="공지 사진"></a>`).join("")}</div></div>`;
+}
 function origBlock(text, label="원문 보기", html=""){
   const inner = html ? `<div class="rich richbox hidden" style="margin-top:8px">${richHtml(html)}</div>` : `<div class="orig hidden" style="margin-top:8px">${esc(text)}</div>`;
   return (text||html) ? `<div class="block"><button class="linkbtn" data-toggle="orig"><span>${label}</span><span class="muted">펼치기</span></button>${inner}</div>` : "";
 }
 /* 공지 HTML을 안전하게 정리 (허용한 태그·속성만 남김) */
 const RICH_OK = new Set(["P","BR","DIV","SPAN","B","STRONG","I","EM","U","UL","OL","LI","TABLE","THEAD","TBODY","TR","TD","TH","H1","H2","H3","H4","H5","H6","IMG","A","BLOCKQUOTE","HR","FONT","SUP","SUB","CAPTION"]);
+function richText(html){ const d = new DOMParser().parseFromString("<div>"+(html||"")+"</div>", "text/html"); d.querySelectorAll("br").forEach(b=>b.replaceWith("\n")); d.querySelectorAll("p,div,li,tr,h1,h2,h3,h4").forEach(b=>b.append("\n")); return (d.body.textContent||"").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim() }
 function richHtml(html){
   const d = new DOMParser().parseFromString("<div id=r>"+html+"</div>", "text/html"), root = d.getElementById("r");
   if(!root) return "";
@@ -1165,14 +1181,14 @@ function openProg(p){
   if(p.how?.length) h += `<div class="block"><h4>신청 방법</h4><ol class="steps">${p.how.map(s=>`<li><span>${esc(s)}</span></li>`).join("")}</ol></div>`;
   if(p.documents?.length) h += `<div class="block"><h4>제출 서류</h4><ul class="cautions" style="padding-left:18px;margin:0">${p.documents.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>`;
   h += `<div class="actions"><button class="btn ghost" data-act="save" data-id="${p.id}">${M.saved[p.id]?"★ 관심 해제":"☆ 관심 등록"}</button><button class="btn ghost" data-act="applied" data-id="${p.id}">${M.applied[p.id]?"신청 완료 취소":"✓ 신청 완료"}</button></div>`;
-  h += origBlock(p.body, "공지 원문 보기", p.html) + `<a class="linkbtn" href="${esc(p.url)}" target="_blank" rel="noopener"><span>학교 홈페이지에서 열기</span><span class="muted">↗</span></a>`;
+  h += (origImages(p.html).length ? photoBlock(p.html) : origBlock(p.body || richText(p.html), "공지 원문 보기")) + `<a class="linkbtn" href="${esc(p.url)}" target="_blank" rel="noopener"><span>학교 홈페이지에서 열기</span><span class="muted">↗</span></a>`;
   sheet(h);
 }
 function openSimple(kind, r){
   let h = `<div class="meta"><span>${{notice:"공지",grade:"성적",due:"마감"}[kind]} · ${esc(r.course)}</span></div><div class="sh-title">${esc(kind==="grade"?r.item:r.title)}</div><div class="meta">${r.ts?fmt(r.ts):""}${r.author?" · "+esc(r.author):""}</div>`;
   if(kind==="grade") h += `<div style="font-size:40px;font-weight:800;letter-spacing:-.04em;margin-top:18px">${esc(r.grade)}<span style="font-size:15px;color:var(--sub);font-weight:500;letter-spacing:0"> ${esc(r.range||"")} ${r.percent?"· "+esc(r.percent):""}</span></div>`;
-  if(r.html) h += `<div class="rich" style="margin-top:18px">${richHtml(r.html)}</div>`;
-  else if(r.body) h += `<div class="orig" style="margin-top:18px">${esc(r.body)}</div>`;
+  if(r.body) h += `<div class="orig" style="margin-top:18px">${esc(r.body)}</div>`;
+  if(r.html) h += photoBlock(r.html, "첨부 사진");
   if(r.url) h += `<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:22px" href="${esc(r.url)}" target="_blank" rel="noopener">이캠퍼스에서 열기</a>`;
   sheet(h);
 }

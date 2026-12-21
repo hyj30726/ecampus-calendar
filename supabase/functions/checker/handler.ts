@@ -124,6 +124,24 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
+    if (body.mode === "diag_portal2" && okAdmin) {
+      // 로그인 페이지 안의 스크립트에서 로그인 관련 부분만 (공개 페이지)
+      const h = await (await fetch("https://portal.kookmin.ac.kr/por/ln", { headers: { "user-agent": "Mozilla/5.0" } })).text();
+      const inl = [...h.matchAll(/<script(?![^>]*src)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
+      const pick: string[] = [];
+      for (const js of inl) {
+        for (const m of js.matchAll(/[^\n]*(rsa|RSA|login|Login|LOGIN|ajax|url\s*:|\.json|\.do|encrypt|modulus|exponent|pubKey|publicKey|submit|sso|SSO)[^\n]*/g)) pick.push(m[0].trim().slice(0, 220));
+      }
+      const extra: Record<string, string[]> = {};
+      for (const f of ["js/common/common.outside.js?_v=6", "js/natural_js/natural.config.js"]) {
+        try {
+          const js = await (await fetch("https://portal.kookmin.ac.kr/por/" + f, { headers: { "user-agent": "Mozilla/5.0" } })).text();
+          extra[f] = [...js.matchAll(/[^\n;]*(rsa|RSA|login|Login|encrypt|modulus|\.json|restapi|contextPath|sso)[^\n;]*/g)].map((m) => m[0].trim().slice(0, 200)).slice(0, 40);
+        } catch (e) { extra[f] = [String(e)]; }
+      }
+      return json(200, { inlineCount: inl.length, pick: [...new Set(pick)].slice(0, 120), extra });
+    }
+
     if (body.mode === "diag_portal" && okAdmin) {
       // ON국민 포털 구조 파악 (계정 없이, 공개 페이지의 주소·폼·스크립트 이름만)
       const hops: any[] = [];
