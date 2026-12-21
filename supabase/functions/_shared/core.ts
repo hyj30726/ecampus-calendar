@@ -303,7 +303,9 @@ export class Ecampus {
     }
     const passport = String(Math.random()).slice(2, 12);
     const launch = await flow.go(`${c.base}/admin/tool/mobile/launch.php?service=${encodeURIComponent(c.service)}&passport=${passport}&urlscheme=moodlemobile`);
-    const m = /token=([A-Za-z0-9+/=%]+)/.exec(launch.url);
+    // 안드로이드는 moodlemobile://token=… 으로 바로 이동, 아이폰은 그 주소를 담은 페이지를 줘요
+    const m = /token=([A-Za-z0-9+/=%]+)/.exec(launch.url) ||
+      /moodlemobile:\/\/token=([A-Za-z0-9+/=%]+)/.exec(launch.html.replace(/\\\//g, "/"));
     if (!m) {
       if (/\/login\/index\.php/.test(launch.url) || /name=["'](loginPwd|password)["'][^>]*type=["']password/i.test(launch.html)) {
         const said = flow.lastAlert || /class=["'][^"']*(?:alert|error|loginerrors)[^"']*["'][^>]*>([\s\S]{0,200}?)<\//i.exec(done.html)?.[1];
