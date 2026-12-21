@@ -62,9 +62,9 @@ jobs:
         if: steps.cfg.outputs.ready == 'true'
         run: |
           APP_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
-          supabase secrets set --project-ref "$REF" APP_URL="$APP_URL"
-          supabase functions deploy checker --project-ref "$REF" --no-verify-jwt
-          supabase functions deploy api --project-ref "$REF"
+          supabase secrets set --project-ref "$REF" --yes APP_URL="$APP_URL"
+          supabase functions deploy checker --project-ref "$REF" --no-verify-jwt --yes
+          supabase functions deploy api --project-ref "$REF" --yes
 
       - name: 인증 설정 (이메일 인증 없이 가입, 앱 주소 등록, 비밀번호 8자 이상)
         if: steps.cfg.outputs.ready == 'true'
