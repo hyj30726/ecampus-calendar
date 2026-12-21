@@ -562,12 +562,13 @@ const SURVEY = [
   {k:"gpa", q:"직전 학기 평점은요?", sub:"모르면 비워 두세요. 4.5 만점 기준이에요.", type:"num", ph:"예: 3.72", min:0, max:4.5, step:.01},
   {k:"income", q:"한국장학재단 소득구간을 알고 있나요?", sub:"생활비·면학 장학금 대상 판단에 써요.", type:"one", opts:[["0~2구간",2],["3~4구간",4],["5~6구간",6],["7~8구간",8],["9~10구간",10],["모르겠어요",null]]},
   {k:"langs", q:"가지고 있는 어학 성적이 있나요?", sub:"해외 프로그램 지원 조건과 비교해요.", type:"multi", opts:[["TOEIC","TOEIC"],["TOEFL","TOEFL"],["IELTS","IELTS"],["OPIc","OPIc"],["JLPT","JLPT"],["HSK","HSK"],["TOPIK","TOPIK"],["없음","없음"]]},
-  {k:"interests", q:"어떤 프로그램에 관심 있나요?", sub:"관심 분야를 먼저 보여 드리고 새 공고를 알려 드려요.", type:"multi", opts:[["장학금","장학"],["교육·비교과","교육"],["해외 프로그램","해외"],["공모전·행사","공모·행사"],["봉사","봉사"]]},
+  {k:"interests", q:"어떤 프로그램에 관심 있나요?", sub:"관심 분야를 먼저 보여 드리고 새 공고를 알려 드려요.", type:"multi", opts:[["장학금","장학"],["해외 프로그램","해외"],["공모전·행사","공모·행사"],["봉사","봉사"]]},
 ];
 let sIdx = 0, draft = {}, surveyOnboard = false;
 function startSurvey(onboard){
   surveyOnboard = !!onboard;
-  draft = Object.assign({langs:[], interests:["장학","교육","해외"]}, profile()||{});
+  draft = Object.assign({langs:[], interests:["장학","해외"]}, profile()||{});
+  draft.interests = (draft.interests||[]).filter(x=>x!=="교육");
   sIdx = 0; $("#sheet").classList.add("hidden"); show("survey"); drawSurvey();
 }
 function drawSurvey(){
@@ -765,8 +766,8 @@ function render(){
   // 프로그램
   const pr = profile();
   $("#profStrip").innerHTML = pr ? `<span style="flex:1"><b>${pr.grade?pr.grade+"학년":""} ${esc(pr.status||"")}</b> · ${esc(pr.major||"학과 미입력")} · 평점 ${pr.gpa??"-"} · 소득 ${pr.income!=null?pr.income+"구간 이하":"모름"}</span><span class="muted">수정</span>` : `<span style="flex:1"><b>내 정보를 입력하면</b> 지원 가능 여부를 알려 드려요</span><span class="muted">시작</span>`;
-  const cats = ["전체","장학","교육","해외","공모·행사","봉사","관심"], M = marks();
-  const progs = ME.programs||[];
+  const cats = ["전체","장학","해외","공모·행사","봉사","관심"], M = marks();
+  const progs = (ME.programs||[]).filter(p=>p.category!=="교육");
   const cnt = c => progs.filter(p=>(c==="전체"||p.category===c||(c==="관심"&&M.saved[p.id])) && !(ui.hideClosed && judge(p).closed)).length;
   $("#progFilters").innerHTML = cats.map(c=>`<button class="f ${ui.progCat===c?"on":""}" data-pc="${c}">${c==="관심"?"★ 관심":c} <span style="opacity:.55">${cnt(c)}</span></button>`).join("");
   $("#onlyOk").classList.toggle("on", ui.onlyOk); $("#hideClosed").classList.toggle("on", ui.hideClosed);
@@ -1088,7 +1089,7 @@ async function loadMe(){
   const docm = {...JSON.parse(JSON.stringify(DEF_DOC)), ...raw, settings:{...DEF_DOC.settings, ...(raw.settings||{})}, marks:{saved:{}, applied:{}, ...(raw.marks||{})}};
   const data = must(d)?.data || {};
   const newp = new Set(data.new_programs || []);
-  const programs = (must(pr)?.value?.items || []).map(x=>({...x, new: newp.has(x.id)}));
+  const programs = (must(pr)?.value?.items || []).filter(x=>x.category!=="교육").map(x=>({...x, new: newp.has(x.id)}));
   const link = must(l);
   ME = { email: SESSION.user.email, doc: docm, topic: prof.topic, ntfy: CFG.ntfy || "https://ntfy.sh",
     ecampus: link ? {...link, linked: Date.parse(link.linked_at)/1000} : null,

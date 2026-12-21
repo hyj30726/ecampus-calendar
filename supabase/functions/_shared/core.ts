@@ -16,7 +16,7 @@ export class Cfg {
   appUrl = env("APP_URL");
   noticeDays = +env("NOTICE_LOOKBACK_DAYS", "120");
   programDays = +env("PROGRAM_LOOKBACK_DAYS", "60");
-  boards = env("KMU_BOARDS", "7,6,4,9,8").split(",").map((x) => x.trim()).filter(Boolean);
+  boards = env("KMU_BOARDS", "7,4,9,8").split(",").map((x) => x.trim()).filter(Boolean);
   anthropicKey = env("ANTHROPIC_API_KEY");
   llmModel = env("LLM_MODEL", "claude-haiku-5-5");
   maxSummaries = +env("MAX_SUMMARIES_PER_RUN", "4");
@@ -552,6 +552,7 @@ export async function summarizeAssignment(a: any, notices: any[], sm: Summarizer
 }
 
 // ───────────── 학교 홈페이지 프로그램 ─────────────
+const EXCLUDED_CATEGORIES = new Set((Deno.env.get("EXCLUDE_CATEGORIES") ?? "교육").split(",").map((x) => x.trim()).filter(Boolean));
 const BOARD_NAMES: Record<string, string> = { "4": "학사공지", "6": "특강공지", "7": "장학공지", "8": "사회봉사", "9": "공모·행사" };
 const APPLY_KW = /모집|신청|접수|지원자|참가자|참여자|선발\s*(요강|공고|계획|안내)|추천\s*안내|수강생|참가\s*안내|공모/;
 const EXCLUDE_KW = /결과|합격자|선발자\s*(발표|명단|안내)|최종\s*선발|명단|수상자|당첨|발표\s*안내|지급\s*안내|환수|취소\s*안내|선정\s*안내|선정자/;
@@ -704,6 +705,7 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
         () => parseProgramRules(p.title, body!, ref));
       if (info.applicable === false) continue;
       const cat = ["장학", "교육", "해외", "공모·행사", "봉사"].includes(info.category) ? info.category : (classify(b, p.title, body) || "기타");
+      if (EXCLUDED_CATEGORIES.has(cat)) continue;   // 교육(특강·비교과) 공고는 모으지 않아요
       out.push({
         id: `p${b}_${p.pid}`, board: BOARD_NAMES[b] || b, category: cat, title: p.title, url: p.url, ts: p.date || now,
         summary: info.summary || "", apply_start: info.apply_start, apply_end: info.apply_end, how: info.how_to_apply || [],

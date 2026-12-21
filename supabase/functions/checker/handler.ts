@@ -123,6 +123,33 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
+    if (body.mode === "diag_view" && okAdmin) {
+      // 학교 공지 상세 페이지에서 본문이 들어 있는 영역 찾기 (공개 페이지)
+      const items = (((await db.shared("programs")) || {}).items || []).slice(0, 2);
+      const out: any[] = [];
+      for (const it of items) {
+        const html = await (await fetch(it.url, { headers: { "user-agent": "Mozilla/5.0" } })).text();
+        const classes = [...new Set([...html.matchAll(/class=["']([^"']*(?:view|cont|board|article|detail|file|attach)[^"']*)["']/gi)].map((m) => m[1]))].slice(0, 30);
+        const i = html.indexOf(it.title.slice(0, 12));
+        out.push({ title: it.title, storedBody: (it.body || "").slice(0, 600), classes,
+          around: html.slice(Math.max(0, i - 300), i + 2500).replace(/\s+/g, " ") });
+      }
+      return json(200, out);
+    }
+
+    if (body.mode === "diag_ntfy" && okAdmin) {
+      // 무작위 테스트 토픽으로 보내고 다시 읽어 와서 서버→ntfy 경로가 되는지 확인
+      const topic = "kmu-diag-" + crypto.randomUUID().slice(0, 12);
+      const send = await fetch(c.ntfy, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ topic, title: "diag", message: "ping" }) });
+      const sendTxt = (await send.text()).slice(0, 200);
+      const poll = await fetch(`${c.ntfy}/${topic}/json?poll=1`);
+      const pollTxt = (await poll.text()).slice(0, 300);
+      const users = await db.users();
+      const topics = await Promise.all(users.map(async (u) => { const r = await db.user(u); return r?.topic ? r.topic.slice(0, 7) + "…(" + r.topic.length + ")" : null; }));
+      return json(200, { ntfy: c.ntfy, sendStatus: send.status, sendTxt, pollStatus: poll.status, received: pollTxt.includes("ping"), users: users.length, topicShapes: topics });
+    }
+
     if (body.mode === "programs") {
       const cur = (await db.shared("programs")) || { updated: 0, items: [], ids: [] };
       if (nowTs() - (cur.updated || 0) < 25 * 60 && !body.force) return json(200, { ok: true, skipped: true, count: cur.items.length });

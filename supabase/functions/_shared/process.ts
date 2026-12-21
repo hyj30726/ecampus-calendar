@@ -98,7 +98,7 @@ export async function processUser(db: Db, c: Cfg, sm: Summarizer, uid: string, p
   // ── 학교 프로그램 (내 조건 기준)
   const seenP = new Set<string>(ustate.programs || []);
   if (ustate.init_programs) {
-    const interests: string[] = prof?.interests || ["장학", "교육", "해외"];
+    const interests: string[] = prof?.interests || ["장학", "해외"];
     const picks: [any, string][] = [];
     for (const p of programs.filter((p) => !seenP.has(p.id))) {
       const lv = judge(p, prof);
