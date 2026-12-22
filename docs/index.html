@@ -828,7 +828,7 @@ function cardExt(e){
 }
 function hhmmTs(ts){ const t = new Date(ts*1000); return `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}` }
 function cardResult(p){
-  return `<button class="card" style="--c:#9a9aa3" data-r="${reg("prog",p)}"><div class="b"><div class="meta"><span class="type">결과 발표</span><span class="pill" style="--c:var(--ok)">신청 완료</span></div>
+  return `<button class="card" style="--c:#9a9aa3" data-r="${reg("prog",p)}"><div class="b"><div class="meta"><span class="type">결과 발표${p.result_est && !marks().result[p.id]?" (예상)":""}</span><span class="pill" style="--c:var(--ok)">신청 완료</span></div>
     <div class="title">${esc(p.title)}</div>${p.result_note?`<div class="desc">${esc(p.result_note)}</div>`:""}</div></button>`;
 }
 function cardOf(e){ return e.kind==="progresult" ? cardResult(e.ref) : e.kind==="progspan" ? cardProg(e.ref) : e.kind==="ext" ? cardExt(e) : ({assign:cardAssign, lecture:cardLecture, mine:cardMine, prog:cardProg}[e.kind]?.(e.ref) ?? cardSimple(e)) }
@@ -1248,7 +1248,7 @@ function openProg(p){
   let h = `<div class="meta"><span class="pill" style="--c:${catColor(p.category)}">${esc(p.category)}</span><span>${esc(p.board)}</span>${p.new?'<span class="new">NEW</span>':""}</div>
     <div class="sh-title">${esc(p.title)}</div>
     <dl class="kv">${M.applied[p.id]
-      ? `<dt>결과 발표</dt><dd>${resultOf(p)?`${fmtD(isoTs(resultOf(p)))} <span class="muted">· ${ddayOf(isoTs(resultOf(p))+86399)}</span>`:"미정"}${p.result_note?`<div class="muted" style="font-size:12.5px;margin-top:2px">${esc(p.result_note)}</div>`:""}
+      ? `<dt>결과 발표</dt><dd>${resultOf(p)?`${fmtD(isoTs(resultOf(p)))} <span class="muted">· ${ddayOf(isoTs(resultOf(p))+86399)}</span>${p.result_est && !marks().result[p.id]?' <span class="pill" style="--c:var(--check)">예상</span>':""}`:"미정"}${p.result_note?`<div class="muted" style="font-size:12.5px;margin-top:2px">${esc(p.result_note)}</div>`:""}
          <div class="row" style="gap:6px;margin-top:6px"><input type="date" id="resDate" class="timein" value="${esc(resultOf(p)||"")}"><button class="linkish" data-act="resdate" data-id="${p.id}">${M.result[p.id]?"수정":"직접 입력"}</button></div></dd>`
       : `<dt>신청기간</dt><dd>${j.start?fmt(j.start)+" ~ ":""}${j.end?fmt(j.end)+` <span class="muted">· ${j.closed?"마감":ddayOf(j.end)}</span>`:"원문 확인"}</dd>`}${p.benefit?`<dt>혜택</dt><dd>${esc(p.benefit)}</dd>`:""}</dl>`;
   if(p.summary) h += `<div class="block"><h4>요약 ${p.ai?'<span class="aitag">AI 요약</span>':""}</h4><div class="summary">${esc(p.summary)}</div></div>`;
