@@ -415,9 +415,9 @@ nav.tabs .bd{background:var(--urgent)}
     <section id="v-prog" class="hidden">
       <button class="profile-strip" id="profStrip"></button>
       <div class="filters" id="progFilters"></div>
-      <div class="toggle"><span>지원 가능한 것만 보기</span><button class="sw" id="onlyOk" aria-label="지원 가능한 것만"></button></div>
+      <div id="progToggles"><div class="toggle"><span>지원 가능한 것만 보기</span><button class="sw" id="onlyOk" aria-label="지원 가능한 것만"></button></div>
       <div class="toggle"><span>마감된 프로그램 숨기기</span><button class="sw on" id="hideClosed" aria-label="마감 숨기기"></button></div>
-      <div class="toggle" style="margin-bottom:8px"><span>조건 미달·숨긴 것도 보기</span><button class="sw" id="showNo" aria-label="조건 미달도 보기"></button></div>
+      <div class="toggle" style="margin-bottom:8px"><span>조건 미달·숨긴 것도 보기</span><button class="sw" id="showNo" aria-label="조건 미달도 보기"></button></div></div>
       <div id="progList"></div>
     </section>
 
@@ -812,6 +812,22 @@ function cardProg(p){
       ${j.end?`<div class="meta" style="margin-top:8px">신청 ~ ${fmt(j.end)}</div>`:""}</div>
     <div class="side">${j.end?`<span class="dday ${hot?"hot":""}">${j.closed?"마감":ddayOf(j.end)}</span>`:""}</div></button>`;
 }
+function appliedPage(progs){
+  const M = marks(), now = Date.now()/1000, list = progs.filter(p=>M.applied[p.id]);
+  if(!list.length) return empty("아직 신청 완료로 표시한 프로그램이 없어요.<br>프로그램을 열고 <b>✓ 신청 완료</b>를 누르면 여기에 모여요");
+  const rt = p => isoTs(resultOf(p));
+  const wait = list.filter(p=>!rt(p) || rt(p)+86400 > now).sort((a,b)=>(rt(a)||9e12)-(rt(b)||9e12));
+  const done = list.filter(p=>rt(p) && rt(p)+86400 <= now).sort((a,b)=>rt(b)-rt(a));
+  const card = p => { const t = rt(p), est = p.result_est && !M.result[p.id], soon = t && t-now < 3*86400 && t+86400 > now;
+    return `<button class="card" style="--c:${catColor(p.category)}" data-r="${reg("prog",p)}">
+    <div class="b"><div class="meta"><span class="type">${esc(p.category)}</span>${est?'<span class="pill" style="--c:var(--check)">예상</span>':""}</div>
+      <div class="title">${esc(p.title)}</div>
+      <div class="meta" style="margin-top:6px">결과 발표 ${t?fmtD(t):"<b>미정</b> · 눌러서 날짜 입력"}${!t&&p.result_note?` · ${esc(p.result_note)}`:""}</div></div>
+    <div class="side">${t?`<span class="dday ${soon?"hot":""}">${t+86400<=now?"발표됨":t<=now?"오늘":ddayOf(t)}</span>`:""}</div></button>` };
+  return `<div class="muted" style="margin:10px 4px 6px;font-size:13px">신청 ${list.length}개 · 발표 기다리는 중 ${wait.length}개</div>`
+    + (wait.length?`<h4 style="margin:14px 4px 6px">발표 기다리는 중</h4>`+wait.map(card).join(""):"")
+    + (done.length?`<h4 style="margin:18px 4px 6px">발표일 지남</h4>`+done.map(card).join(""):"");
+}
 function cardSimple(e){
   const r = e.ref, label = {notice:"공지", due:"마감", grade:"성적", prog:"신청마감"}[e.kind];
   const right = e.kind==="grade" ? `<span class="score">${esc(r.grade)}</span>` : (e.kind==="due"||e.kind==="prog") ? `<span class="dday">${ddayOf(e.ts)}</span>` : "";
@@ -935,11 +951,13 @@ function render(){
   // 프로그램
   const pr = profile();
   $("#profStrip").innerHTML = pr ? `<span style="flex:1"><b>${pr.grade?pr.grade+"학년":""} ${esc(pr.status||"")}</b> · ${esc(pr.major||"학과 미입력")} · 평점 ${pr.gpa??"-"} · 소득 ${pr.income!=null?pr.income+"구간 이하":"모름"}</span><span class="muted">수정</span>` : `<span style="flex:1"><b>내 정보를 입력하면</b> 지원 가능 여부를 알려 드려요</span><span class="muted">시작</span>`;
-  const cats = ["전체","장학","해외","공모·행사","봉사","관심"], M = marks();
+  const cats = ["신청함","전체","장학","해외","공모·행사","봉사","관심"], M = marks();
   const progs = (ME.programs||[]).filter(p=>p.category!=="교육");
-  const cnt = c => progs.filter(p=>{ const j = judge(p); return (c==="전체"||p.category===c||(c==="관심"&&M.saved[p.id])) && !(ui.hideClosed && j.closed) && (ui.showNo || (j.level!=="no" && !M.hidden[p.id])) }).length;
-  $("#progFilters").innerHTML = cats.map(c=>`<button class="f ${ui.progCat===c?"on":""}" data-pc="${c}">${c==="관심"?"★ 관심":c} <span style="opacity:.55">${cnt(c)}</span></button>`).join("");
+  const cnt = c => c==="신청함" ? progs.filter(p=>M.applied[p.id]).length : progs.filter(p=>{ const j = judge(p); return (c==="전체"||p.category===c||(c==="관심"&&M.saved[p.id])) && !(ui.hideClosed && j.closed) && (ui.showNo || (j.level!=="no" && !M.hidden[p.id])) }).length;
+  $("#progFilters").innerHTML = cats.map(c=>`<button class="f ${ui.progCat===c?"on":""}" data-pc="${c}">${c==="관심"?"★ 관심":c==="신청함"?"✓ 신청함":c} <span style="opacity:.55">${cnt(c)}</span></button>`).join("");
   $("#onlyOk").classList.toggle("on", ui.onlyOk); $("#hideClosed").classList.toggle("on", ui.hideClosed); $("#showNo").classList.toggle("on", ui.showNo);
+  $("#progToggles").classList.toggle("hidden", ui.progCat==="신청함");
+  if(ui.progCat==="신청함"){ $("#progList").innerHTML = appliedPage(progs) } else {
   let pl = progs.map(p=>({p, j:judge(p)}));
   if(ui.progCat==="관심") pl = pl.filter(x=>M.saved[x.p.id]); else if(ui.progCat!=="전체") pl = pl.filter(x=>x.p.category===ui.progCat);
   if(ui.onlyOk) pl = pl.filter(x=>x.j.level==="ok");
@@ -948,6 +966,7 @@ function render(){
   const rank = x => (x.j.closed?3:0) + ({ok:0,check:1,no:2}[x.j.level]) + (interests.includes(x.p.category)?0:.5);
   pl.sort((a,b)=>rank(a)-rank(b) || (a.j.end||9e12)-(b.j.end||9e12));
   $("#progList").innerHTML = pl.map(x=>cardProg(x.p)).join("") || empty("조건에 맞는 프로그램이 없어요");
+  }
 
   // 학업
   document.querySelectorAll("#studySeg button").forEach(b=>b.classList.toggle("on", b.dataset.ss===ui.study));
