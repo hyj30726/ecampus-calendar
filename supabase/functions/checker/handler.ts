@@ -124,6 +124,13 @@ export function makeChecker(db: Db, opts: { baseUrl: string; serviceKey: string;
       return json(200, { publicConfig: pc && { typeoflogin: pc.typeoflogin, launchurl: pc.launchurl, httpswwwroot: pc.httpswwwroot, sitename: pc.sitename, identityproviders: pc.identityproviders, tool_mobile_disabledfeatures: pc.tool_mobile_disabledfeatures, mobilecssurl: pc.mobilecssurl, keys: Object.keys(pc) }, svc, ssoPage });
     }
 
+    if (body.mode === "programs_dump" && okAdmin) {
+      // 학교 공개 공지에서 모은 프로그램 목록 (개인정보 없음)
+      const items = (((await db.shared("programs")) || {}).items || []) as any[];
+      return json(200, items.map((p) => ({ id: p.id, t: p.title, cat: p.category, url: p.url, end: p.apply_end, start: p.apply_start,
+        el: p.elig, body: (p.body || "").length, html: (p.html || "").length, img: ((p.html || "").match(/<img/g) || []).length })));
+    }
+
     if (body.mode === "diag_push" && okAdmin) {
       // 사용자별 알림 등록 상태와 실제 발송 결과 (개인정보 없이 개수·상태만)
       const out: any[] = [];
