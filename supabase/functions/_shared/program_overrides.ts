@@ -7,7 +7,7 @@
 //  result      : 결과(최종 합격자) 발표일 "YYYY-MM-DD",  result_note: 발표 일정 설명
 //  exclude     : 학생 대상이 아니라 목록에서 뺌
 export interface ProgramOverride {
-  start?: string; end?: string; result?: string; result_note?: string; benefit?: string; note?: string; src?: string; basis?: string; exclude?: boolean;
+  start?: string; end?: string; result?: string; result_note?: string; result_est?: boolean; benefit?: string; note?: string; src?: string; basis?: string; exclude?: boolean;
   el?: Record<string, unknown>; reqs?: string[];
 }
 
@@ -36,6 +36,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://www.yonsei.ac.kr/bbs/sc/58/945044/artclView.do",
   },
   p7_12738: { // 봉앤설 선순환장학금 엘리멘탈 트랙
+    result: "2027-02-04", result_est: true, result_note: "작년엔 1/28 최종 발표 → 올해는 2월 초 예상",
     end: "2027-01-08T23:59", el: { min_gpa: 3.0 }, reqs: ["이주배경 학생(외국인·다문화·중도입국 가정)"],
     benefit: "최대 2학기 등록금 + 성장지원금", note: "이메일(scholar@bongnsul.com) 제출, 다문화 가정은 소득 8분위 이하",
     src: "https://www.dongguk.edu/article/INTSTUNOTICE/detail/26762794",
@@ -48,6 +49,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://www.yonsei.ac.kr/bbs/sc/58/1016047/download.do",
   },
   p7_12707: { // 소망교회 소망장학생
+    result: "2027-01-15", result_est: true, result_note: "작년 일정: 1차 합격 1/16 → 면접 1/24 → 2차(최종) 합격 2/4",
     el: { grades: [1, 2, 3], enrollment: ["재학"] }, reqs: ["기독교인 (출석교회 담임목사 추천서 필요)"],
     note: "휴학생·휴학 예정자 불가, 수여식·수련회 필수, 다른 장학금과 중복 불가", basis: "2026학년도 공고(12/22~1/3 접수) 기준",
     src: "https://mse.snu.ac.kr/wp-content/uploads/2025/12/2026학년도-소망장학생-모집.pdf",
@@ -75,6 +77,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     note: "직전 학기 12학점 이상 이수, 등기우편 마감일 도착분까지 인정", src: "https://www.yonsei.ac.kr/bbs/sc/58/1015770/download.do",
   },
   p7_12672: { // 청년창업농장학금
+    result: "2027-02-05", result_est: true,
     result_note: "선발 결과 2027년 2월 초 농어촌희망재단 홈페이지 발표",
     start: "2026-12-01T10:00", end: "2027-01-05T17:00", el: { next_sems: [5, 6, 7, 8] },
     reqs: ["졸업 후 수혜기간만큼 농림축산식품 분야 의무종사"], benefit: "등록금 전액 + 학업장려금 250만원",
@@ -92,6 +95,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://linkareer.com/activity/371020",
   },
   p9_12730: { // 서울청년정책네트워크
+    result: "2027-01-22", result_est: true, result_note: "작년엔 접수 마감 6일 뒤(1/29) 발표 → 올해는 1/22 전후 예상, 활동 시작 1/30",
     start: "2026-12-14T10:00", end: "2027-01-15T17:00", el: { open: "서울 거주·생활권(서울 소재 대학생 포함) 만 19~39세" },
     benefit: "활동증명서, 봉사시간, 우수자 서울시장 표창", note: "청년몽땅정보통에서 신청, 활동 2027.1.30~",
     src: "https://opcl.kr/event-details/6cZJgqIBGedfapFaAVqH/",

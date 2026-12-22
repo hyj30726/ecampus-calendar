@@ -836,6 +836,7 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
         if (o.benefit) item.benefit = o.benefit;
         if (o.result) item.result = o.result;
         if (o.result_note) item.result_note = o.result_note;
+        item.result_est = !!o.result_est;
         Object.assign(item, { reqs: o.reqs || [], note: o.note || "", basis: o.basis || "", src: o.src || "", verified: true });
       }
       out.push(item);
