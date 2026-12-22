@@ -193,13 +193,19 @@ nav.tabs .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--c-due
 .gsum2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gsum2 .pk+.pk{border-left:1px solid var(--line);padding-left:12px}
 .crow2{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;margin-top:8px}
 .crow2 .field{padding:10px 12px;font-size:15px}.crow2 select{font:inherit;font-size:14px;padding:9px 6px;border:1px solid var(--line);border-radius:10px;background:#fff}
-.bands{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:-1px}
-.bd{display:block;height:4px;width:100%;box-sizing:border-box}
-.bd.blue{background:#a9bcff}.bd.gray{background:#c9c9cf}
-.bd.s{margin-left:6px;width:calc(100% - 6px);border-radius:3px 0 0 3px}.bd.e{margin-right:6px;width:calc(100% - 6px);border-radius:0 3px 3px 0}
-.bd.s.e{width:calc(100% - 12px);border-radius:3px}
-.day.hasbd{height:auto;min-height:50px;padding-bottom:4px}
-.legend i.bdl{width:14px;height:4px;border-radius:2px}.legend i.bdl.blue{background:#a9bcff}.legend i.bdl.gray{background:#c9c9cf}
+/* 달력 칸: 숫자 왼쪽 위, 점은 숫자 옆, 신청 기간 띠는 아래 */
+.cal .dow div{text-align:left;padding-left:10px}
+.cal .grid .day{height:auto;min-height:56px;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;padding:5px 0 6px;border-radius:0;border-top:1px solid #f1f1f4}
+.cal .grid .day .dh{display:flex;align-items:center;gap:4px;padding-left:5px;min-height:24px}
+.cal .grid .day .n{width:24px;height:24px;font-size:13.5px;flex:none}
+.cal .grid .day .dots{height:auto;gap:2px;flex-wrap:wrap}
+.cal .grid .day .dots i{width:5px;height:5px}
+.bands{display:flex;flex-direction:column;gap:2px;width:100%}
+.bd{display:block;height:6px;width:100%;box-sizing:border-box}
+.bd.blue{background:#b9c9ff}.bd.gray{background:#d4d4da}
+.bd.s{margin-left:4px;width:calc(100% - 4px);border-radius:3px 0 0 3px}.bd.e{margin-right:4px;width:calc(100% - 4px);border-radius:0 3px 3px 0}
+.bd.s.e{width:calc(100% - 8px);border-radius:3px}
+.legend i.bdl{width:14px;height:6px;border-radius:3px}.legend i.bdl.blue{background:#b9c9ff}.legend i.bdl.gray{background:#d4d4da}
 .pushstate{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:4px 0 10px}
 .orig{white-space:pre-wrap;line-height:1.7;font-size:14.5px;color:var(--ink2);background:var(--soft);border-radius:14px;padding:16px;max-height:none}
 .linkbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 16px;border-radius:14px;background:var(--soft);font-weight:650;margin-top:8px;text-decoration:none;color:var(--ink)}
@@ -868,7 +874,7 @@ function render(){
     let bands = "";
     for(let l=0;l<lanes;l++){ const sp = spans.find(x=>x.l===l && x.s<=k && k<=x.e);
       bands += sp ? `<i class="bd ${sp.c} ${sp.s===k||dd.getDay()===0?"s":""} ${sp.e===k||dd.getDay()===6?"e":""}"></i>` : `<i class="bd"></i>` }
-    g += `<button class="day ${lanes?"hasbd":""} ${dd.getMonth()!==view.getMonth()?"out":""} ${dd.getDay()===0?"sun":""} ${k===today?"today":""} ${k===selected?"sel":""}" data-d="${k}"><span class="n">${dd.getDate()}</span>${lanes?`<span class="bands">${bands}</span>`:""}<span class="dots">${dots.map(e=>e.kind==="ext"?`<i class="ring"></i>`:`<i class="${e.cls||""}" style="background:${e.c}"></i>`).join("")}</span></button>`;
+    g += `<button class="day ${lanes?"hasbd":""} ${dd.getMonth()!==view.getMonth()?"out":""} ${dd.getDay()===0?"sun":""} ${k===today?"today":""} ${k===selected?"sel":""}" data-d="${k}"><span class="dh"><span class="n">${dd.getDate()}</span><span class="dots">${dots.map(e=>e.kind==="ext"?`<i class="ring"></i>`:`<i class="${e.cls||""}" style="background:${e.c}"></i>`).join("")}</span></span>${lanes?`<span class="bands">${bands}</span>`:""}</button>`;
   }
   $("#grid").innerHTML = g;
   $("#calLegend").innerHTML = `<span><i style="background:var(--ink)"></i>내 일정</span><span><i style="background:var(--accent)"></i>학교</span>${(d.ext||[]).length?`<span><i class="ring" style="border:1.5px solid var(--ink)"></i>내 캘린더</span>`:""}${spans.length?`<span><i class="bdl blue"></i>관심 신청기간</span><span><i class="bdl gray"></i>신청 완료</span>`:""}`;
