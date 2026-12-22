@@ -12,6 +12,6 @@ Deno.serve(async (req) => {
   const [data, ev, shared] = await Promise.all([
     db.data(uid), db.sb.from("events").select("id,title,start,memo,done").eq("user_id", uid), db.shared("programs"),
   ]);
-  const body = buildIcs(data || {}, ev.data || [], shared?.items || [], (prof as any).doc?.marks?.saved || {});
+  const body = buildIcs(data || {}, ev.data || [], shared?.items || [], (prof as any).doc?.marks?.saved || {}, (prof as any).doc?.marks?.applied || {});
   return new Response(body, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store", "content-disposition": 'inline; filename="e-calendar.ics"' } });
 });

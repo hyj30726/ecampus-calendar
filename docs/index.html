@@ -743,7 +743,8 @@ function allEvents(){
   (d.deadlines||[]).forEach(x=>ev.push({kind:"due", c:S, ts:x.ts, ref:x}));
   (d.notices||[]).forEach(n=>ev.push({kind:"notice", c:S, ts:n.ts, ref:n}));
   (d.grades||[]).filter(g=>g.graded && g.ts && !g.total).forEach(g=>ev.push({kind:"grade", c:S, ts:g.ts, ref:g}));
-  (ME?.programs||[]).forEach(p=>{ const j = judge(p); if(j.end && (marks().saved[p.id] || (j.level!=="no" && interests.includes(p.category)))) ev.push({kind:"prog", c:S, ts:j.end, ref:p}) });
+  // 프로그램은 ★관심 등록하거나 신청 완료로 표시한 것만 달력에
+  (ME?.programs||[]).forEach(p=>{ const M = marks(); if(!(M.saved[p.id] || M.applied[p.id])) return; const j = judge(p); if(j.end) ev.push({kind:"prog", c:S, ts:j.end, ref:p}) });
   // 개인 캘린더 (iCloud·구글): 빈 동그라미로 구분
   if(doc().settings?.ext_show !== false) (d.ext||[]).forEach(x=>{
     if(x.d){ const s0 = new Date(x.s+"T00:00"), e0 = new Date((x.e>x.s?x.e:x.s)+"T00:00"); let n = 0;
