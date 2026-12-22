@@ -475,7 +475,8 @@ const catColor = c => `var(--k-${c||"기타"})`;
 const D = () => ME?.data || {};
 const doc = () => ME?.doc || {};
 const profile = () => doc().profile;
-const marks = () => { const m = (doc().marks ||= {saved:{}, applied:{}}); m.match ||= {}; m.hidden ||= {}; return m };
+const marks = () => { const m = (doc().marks ||= {saved:{}, applied:{}}); m.match ||= {}; m.hidden ||= {}; m.result ||= {}; return m };
+const resultOf = p => marks().result[p.id] || p.result || null;
 function show(id){ ["auth","onboard","survey","app"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)) }
 
 /* ═════════ Supabase 연결 ═════════ */
@@ -762,7 +763,9 @@ function allEvents(){
   (d.notices||[]).forEach(n=>ev.push({kind:"notice", c:S, ts:n.ts, ref:n}));
   (d.grades||[]).filter(g=>g.graded && g.ts && !g.total).forEach(g=>ev.push({kind:"grade", c:S, ts:g.ts, ref:g}));
   // 프로그램은 ★관심 등록하거나 신청 완료로 표시한 것만 달력에
-  (ME?.programs||[]).forEach(p=>{ const M = marks(); if(!(M.saved[p.id] || M.applied[p.id])) return; const j = judge(p); if(j.end) ev.push({kind:"prog", c:S, ts:j.end, ref:p}) });
+  (ME?.programs||[]).forEach(p=>{ const M = marks();
+    if(M.applied[p.id]){ const r = resultOf(p); if(r) ev.push({kind:"progresult", c:"#9a9aa3", ts:isoTs(r), ref:p, allDay:true}); return }
+    if(!M.saved[p.id]) return; const j = judge(p); if(j.end) ev.push({kind:"prog", c:S, ts:j.end, ref:p}) });
   // 개인 캘린더 (iCloud·구글): 빈 동그라미로 구분
   if(doc().settings?.ext_show !== false) (d.ext||[]).forEach(x=>{
     if(x.d){ const s0 = new Date(x.s+"T00:00"), e0 = new Date((x.e>x.s?x.e:x.s)+"T00:00"); let n = 0;
@@ -824,7 +827,11 @@ function cardExt(e){
     <div class="title">${esc(x.t)}</div><div class="meta" style="margin-top:4px">${when}</div></div></div>`;
 }
 function hhmmTs(ts){ const t = new Date(ts*1000); return `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}` }
-function cardOf(e){ return e.kind==="progspan" ? cardProg(e.ref) : e.kind==="ext" ? cardExt(e) : ({assign:cardAssign, lecture:cardLecture, mine:cardMine, prog:cardProg}[e.kind]?.(e.ref) ?? cardSimple(e)) }
+function cardResult(p){
+  return `<button class="card" style="--c:#9a9aa3" data-r="${reg("prog",p)}"><div class="b"><div class="meta"><span class="type">결과 발표</span><span class="pill" style="--c:var(--ok)">신청 완료</span></div>
+    <div class="title">${esc(p.title)}</div>${p.result_note?`<div class="desc">${esc(p.result_note)}</div>`:""}</div></button>`;
+}
+function cardOf(e){ return e.kind==="progresult" ? cardResult(e.ref) : e.kind==="progspan" ? cardProg(e.ref) : e.kind==="ext" ? cardExt(e) : ({assign:cardAssign, lecture:cardLecture, mine:cardMine, prog:cardProg}[e.kind]?.(e.ref) ?? cardSimple(e)) }
 
 /* ═════════ 렌더 ═════════ */
 function render(){
@@ -860,8 +867,10 @@ function render(){
   let g = ""; const today = ymd(new Date());
   // 관심·신청 완료 프로그램의 신청 기간 → 띠 (겹치면 줄을 나눠서, 최대 3줄)
   const Mk = marks(), spans = [];
-  (ME.programs||[]).forEach(p=>{ if(!(Mk.saved[p.id]||Mk.applied[p.id])) return; const s0 = isoTs(p.apply_start), e0 = isoTs(p.apply_end); if(!s0||!e0||e0<s0) return;
-    spans.push({p, s:ymd(T(s0)), e:ymd(T(e0)), c:Mk.applied[p.id]?"gray":"blue"}) });
+  (ME.programs||[]).forEach(p=>{
+    if(Mk.applied[p.id]){ const r = resultOf(p); if(r) spans.push({p, s:r, e:r, c:"gray", result:true}); return }
+    if(!Mk.saved[p.id]) return; const s0 = isoTs(p.apply_start), e0 = isoTs(p.apply_end); if(!s0||!e0||e0<s0) return;
+    spans.push({p, s:ymd(T(s0)), e:ymd(T(e0)), c:"blue"}) });
   spans.sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.e<b.e?-1:1);
   const laneEnd = [];
   spans.forEach(sp=>{ let l = laneEnd.findIndex(e=>e < sp.s); if(l<0){ l = laneEnd.length; laneEnd.push("") } laneEnd[l] = sp.e; sp.l = l });
@@ -877,9 +886,9 @@ function render(){
     g += `<button class="day ${lanes?"hasbd":""} ${dd.getMonth()!==view.getMonth()?"out":""} ${dd.getDay()===0?"sun":""} ${k===today?"today":""} ${k===selected?"sel":""}" data-d="${k}"><span class="dh"><span class="n">${dd.getDate()}</span><span class="dots">${dots.map(e=>e.kind==="ext"?`<i class="ring"></i>`:`<i class="${e.cls||""}" style="background:${e.c}"></i>`).join("")}</span></span>${lanes?`<span class="bands">${bands}</span>`:""}</button>`;
   }
   $("#grid").innerHTML = g;
-  $("#calLegend").innerHTML = `<span><i style="background:var(--ink)"></i>내 일정</span><span><i style="background:var(--accent)"></i>학교</span>${(d.ext||[]).length?`<span><i class="ring" style="border:1.5px solid var(--ink)"></i>내 캘린더</span>`:""}${spans.length?`<span><i class="bdl blue"></i>관심 신청기간</span><span><i class="bdl gray"></i>신청 완료</span>`:""}`;
+  $("#calLegend").innerHTML = `<span><i style="background:var(--ink)"></i>내 일정</span><span><i style="background:var(--accent)"></i>학교</span>${(d.ext||[]).length?`<span><i class="ring" style="border:1.5px solid var(--ink)"></i>내 캘린더</span>`:""}${spans.some(x=>!x.result)?`<span><i class="bdl blue"></i>관심 신청기간</span>`:""}${spans.some(x=>x.result)?`<span><i class="bdl gray"></i>결과 발표</span>`:""}`;
   // 고른 날이 신청 기간 안이면 목록에도 보여 주기 (마감일 당일은 원래 카드로)
-  spans.filter(sp=>sp.s<=selected && selected<=sp.e && sp.e!==selected).forEach(sp=>(byDay[selected] ||= []).push({kind:"progspan", ts:isoTs(sp.p.apply_end), ref:sp.p}));
+  spans.filter(sp=>!sp.result && sp.s<=selected && selected<=sp.e && sp.e!==selected).forEach(sp=>(byDay[selected] ||= []).push({kind:"progspan", ts:isoTs(sp.p.apply_end), ref:sp.p}));
   const sd = new Date(selected+"T00:00");
   $("#dayTitle").textContent = `${sd.getMonth()+1}월 ${sd.getDate()}일 ${W[sd.getDay()]}요일`;
   $("#dayList").innerHTML = (byDay[selected]||[]).sort((a,b)=>({mine:0,ext:1}[a.kind]??2)-({mine:0,ext:1}[b.kind]??2) || (a.allDay?-1:0)-(b.allDay?-1:0) || a.ts-b.ts).map(cardOf).join("") || empty("일정이 없는 날이에요");
@@ -1238,7 +1247,10 @@ function openProg(p){
   const j = judge(p), M = marks(), color = {ok:"var(--ok)", check:"var(--check)", no:"#9a9aa3"}[j.level];
   let h = `<div class="meta"><span class="pill" style="--c:${catColor(p.category)}">${esc(p.category)}</span><span>${esc(p.board)}</span>${p.new?'<span class="new">NEW</span>':""}</div>
     <div class="sh-title">${esc(p.title)}</div>
-    <dl class="kv"><dt>신청기간</dt><dd>${j.start?fmt(j.start)+" ~ ":""}${j.end?fmt(j.end)+` <span class="muted">· ${j.closed?"마감":ddayOf(j.end)}</span>`:"원문 확인"}</dd>${p.benefit?`<dt>혜택</dt><dd>${esc(p.benefit)}</dd>`:""}</dl>`;
+    <dl class="kv">${M.applied[p.id]
+      ? `<dt>결과 발표</dt><dd>${resultOf(p)?`${fmtD(isoTs(resultOf(p)))} <span class="muted">· ${ddayOf(isoTs(resultOf(p))+86399)}</span>`:"미정"}${p.result_note?`<div class="muted" style="font-size:12.5px;margin-top:2px">${esc(p.result_note)}</div>`:""}
+         <div class="row" style="gap:6px;margin-top:6px"><input type="date" id="resDate" class="timein" value="${esc(resultOf(p)||"")}"><button class="linkish" data-act="resdate" data-id="${p.id}">${M.result[p.id]?"수정":"직접 입력"}</button></div></dd>`
+      : `<dt>신청기간</dt><dd>${j.start?fmt(j.start)+" ~ ":""}${j.end?fmt(j.end)+` <span class="muted">· ${j.closed?"마감":ddayOf(j.end)}</span>`:"원문 확인"}</dd>`}${p.benefit?`<dt>혜택</dt><dd>${esc(p.benefit)}</dd>`:""}</dl>`;
   if(p.summary) h += `<div class="block"><h4>요약 ${p.ai?'<span class="aitag">AI 요약</span>':""}</h4><div class="summary">${esc(p.summary)}</div></div>`;
   h += `<div class="block"><h4>나의 지원 자격 · <span style="color:${color}">${j.label}</span></h4><ul class="checks">`
     + j.ok.map(x=>`<li><span class="i" style="color:var(--ok)">✓</span>${esc(x)}</li>`).join("")
@@ -1365,6 +1377,7 @@ document.addEventListener("click", async ev=>{
     if(!confirm("정말 탈퇴할까요? 일정·설정·연결 정보가 모두 삭제되고 되돌릴 수 없어요.")) return;
     try{ const id0 = uid(); await fn("delete_account"); close(); ls.del("onboarded:"+id0); await logout(); toast("탈퇴했어요") }catch(e){ toast(e.message) }
   }
+  if(a==="resdate"){ const v = $("#resDate").value, M = marks(); if(v) M.result[id] = v; else delete M.result[id]; saveDoc({marks:M}); render(); openProg(ME.programs.find(p=>p.id===id)); toast(v?"결과 발표일을 달력에 넣었어요":"직접 입력한 날짜를 지웠어요"); return }
   if(a==="pmatch"||a==="phide"){
     const M = marks(), key = a==="pmatch"?"match":"hidden";
     M[key][id] ? delete M[key][id] : (M[key][id] = Date.now());

@@ -20,7 +20,7 @@ function fold(line: string) {
   return out.join("\r\n ");
 }
 
-export function buildIcs(data: any, events: any[], programs: any[], saved: Record<string, unknown>, applied: Record<string, unknown> = {}, now = Math.floor(Date.now() / 1000)) {
+export function buildIcs(data: any, events: any[], programs: any[], saved: Record<string, unknown>, applied: Record<string, unknown> = {}, resultDates: Record<string, string> = {}, now = Math.floor(Date.now() / 1000)) {
   const L: string[] = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//e-calendar//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "X-WR-CALNAME:e-캠린더", "X-WR-TIMEZONE:Asia/Seoul", "REFRESH-INTERVAL;VALUE=DURATION:PT30M", "X-PUBLISHED-TTL:PT30M"];
   const stamp = utc(now);
@@ -52,7 +52,12 @@ export function buildIcs(data: any, events: any[], programs: any[], saved: Recor
     else add(`e-${ev.id}`, `${ev.done ? "✓ " : ""}${ev.title}`, { day: ev.start, desc: ev.memo || "" });
   }
   for (const p of programs || []) {
-    if (!(saved?.[p.id] || applied?.[p.id]) || !p.apply_end) continue;
+    if (applied?.[p.id]) {   // 신청 완료: 결과 발표일만
+      const r = resultDates?.[p.id] || p.result;
+      if (r && /^\d{4}-\d{2}-\d{2}$/.test(r)) add(`r-${p.id}`, `📣 ${p.title} 결과 발표`, { day: r, desc: p.result_note || "", url: p.url });
+      continue;
+    }
+    if (!saved?.[p.id] || !p.apply_end) continue;
     const s = isoKstToTs(p.apply_end);
     if (s && keep(s)) add(`p-${p.id}`, `🎓 ${p.title} 신청 마감`, { s: s - 1800, e: s, desc: p.category || "", url: p.url });
   }

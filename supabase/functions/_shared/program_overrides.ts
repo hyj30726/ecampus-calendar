@@ -4,9 +4,10 @@
 //  el          : 자격 조건 (grades=현재 학년, next_sems=2027-1학기에 몇 번째 학기인지, min_gpa, income_max, enrollment, open=누구나 가능 설명)
 //  reqs        : 앱이 확인할 수 없는 특정 대상 조건 → 기본은 '조건 미달'로 숨기고, 본인이 '해당돼요'를 누르면 보여요
 //  note        : 참고 사항,  benefit: 혜택,  src: 확인한 출처,  basis: 몇 년도 공고 기준인지(올해 공고를 못 찾았을 때)
+//  result      : 결과(최종 합격자) 발표일 "YYYY-MM-DD",  result_note: 발표 일정 설명
 //  exclude     : 학생 대상이 아니라 목록에서 뺌
 export interface ProgramOverride {
-  start?: string; end?: string; benefit?: string; note?: string; src?: string; basis?: string; exclude?: boolean;
+  start?: string; end?: string; result?: string; result_note?: string; benefit?: string; note?: string; src?: string; basis?: string; exclude?: boolean;
   el?: Record<string, unknown>; reqs?: string[];
 }
 
@@ -28,6 +29,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://che.jbnu.ac.kr/che/8296/subview.do",
   },
   p7_12739: { // DB김준기문화재단 드림리더 4기
+    result_note: "결과는 이메일·문자로 개별 안내",
     start: "2026-12-14T00:00", end: "2027-01-07T23:59", el: { next_sems: [5, 6] },
     benefit: "생활비 장학금 학기당 400만원 (최대 2년 4회)",
     note: "전공 무관 4년제 학부생. 1년간 봉사활동 기획·수행 필수, 2027년 해외 체류형·인턴십 프로그램 예정자 불가, 타 장학금 중복 불가",
@@ -39,6 +41,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://www.dongguk.edu/article/INTSTUNOTICE/detail/26762794",
   },
   p7_12718: { // 용운장학재단 제40기
+    result: "2027-01-29", result_note: "인터뷰 대상자 발표 1/29 → 인터뷰 2/13 → 최종 2월 말",
     start: "2026-12-21T00:00", end: "2027-01-22T15:00", el: { next_sems: [3], min_gpa: 3.5 },
     benefit: "학기당 400만원 생활비 (정규학기 최대 6학기)",
     note: "2027년 1학기에 2학년 1학기 등록(복학 포함) 예정자. 2027-1 휴학 예정자 불가, 다른 장학금과 중복 불가(국가장학금은 가능)",
@@ -50,6 +53,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://mse.snu.ac.kr/wp-content/uploads/2025/12/2026학년도-소망장학생-모집.pdf",
   },
   p7_12690: { // DB보험금융공모전 IFC
+    result: "2027-04-30", result_note: "심사 발표 4월 말 → PT대회·시상식 5/14",
     start: "2026-12-01T00:00", end: "2027-02-28T23:59", el: { enrollment: ["재학", "휴학"], open: "대학생 개인 또는 2인 팀" },
     benefit: "총상금 5천만원 + 해외 금융탐방, 입상 시 DB손해보험·DB증권 입사 우대",
     note: "신청서 12/1~2/28, 응모작 2/1~2/28 (dbifc.co.kr)", src: "https://www.yonsei.ac.kr/bbs/sc/58/944789/artclView.do",
@@ -59,16 +63,19 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     src: "https://www.koreancenter.or.kr/news/articleView.html?idxno=1451694",
   },
   p7_12677: { // 협성문화재단 건설노동자 자녀
+    result: "2027-02-04", result_note: "서류 합격 1/25 → 면접 1/28~2/3 → 최종 2/4",
     start: "2026-12-14T00:00", end: "2027-01-04T23:59", el: { next_sems: [3, 4, 5, 6] },
     reqs: ["부모가 건설근로자공제회 적립 총 600일 이상 + 2026년 100일 이상"], benefit: "등록금 + 학기당 생활비 50만원",
     note: "등기우편, 마감일 도착분까지 인정", src: "https://cse.snu.ac.kr/en/community/notice/25961",
   },
   p7_12676: { // 협성문화재단 부산·울산·경남 고교 출신
+    result: "2027-02-04", result_note: "서류 합격 1/25 → 면접 1/28~2/3 → 최종 2/4",
     start: "2026-12-14T00:00", end: "2027-01-04T23:59", el: { next_sems: [3, 4, 5, 6], min_gpa: 3.2 },
     reqs: ["부산·울산·경남 지역 고등학교 출신"], benefit: "등록금 + 학기당 생활비 50만원",
     note: "직전 학기 12학점 이상 이수, 등기우편 마감일 도착분까지 인정", src: "https://www.yonsei.ac.kr/bbs/sc/58/1015770/download.do",
   },
   p7_12672: { // 청년창업농장학금
+    result_note: "선발 결과 2027년 2월 초 농어촌희망재단 홈페이지 발표",
     start: "2026-12-01T10:00", end: "2027-01-05T17:00", el: { next_sems: [5, 6, 7, 8] },
     reqs: ["졸업 후 수혜기간만큼 농림축산식품 분야 의무종사"], benefit: "등록금 전액 + 학업장려금 250만원",
     note: "일반대 3·4학년, 만 40세 미만, 직전 학기 12학점 이상·70점 이상. 다른 장학금과 중복 불가",
@@ -79,6 +86,7 @@ export const PROGRAM_OVERRIDES: Record<string, ProgramOverride> = {
     basis: "2021년 공고 기준 — 이번 공고 세부는 원문 포스터 확인", src: "https://www.syu.ac.kr/?p=102945",
   },
   p9_12731: { // 대한민국 바로알림단 22기
+    result: "2027-01-28", result_note: "합격자 발표 1/28, 발대식 2월 중",
     start: "2026-12-14T09:00", end: "2027-01-14T17:00", el: { open: "만 18세 이상 누구나" },
     benefit: "활동비·1365 봉사실적·활동 확인증", note: "활동 2027.2.1~7.15, 2분 자기소개 영상 제출 (PC 지원)",
     src: "https://linkareer.com/activity/371020",

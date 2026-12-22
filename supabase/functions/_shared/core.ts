@@ -669,6 +669,12 @@ export function parseProgramRules(title: string, body: string, refTs: number) {
   }
   if (start !== null && end !== null && start > end) start = null;
   if (start !== null) { const p = kstParts(start); if (p.h === 23 && p.mi === 59) start = kstTs(p.y, p.m, p.d); }
+  // 결과(합격자) 발표일
+  for (const m of text.matchAll(/(최종\s*)?(합격자|결과|선발자|선정자|선발\s*결과)\s*(발표|안내|통보|공고)\s*(일|일정)?\s*[:：]?/g)) {
+    const line = text.slice(m.index! + m[0].length, m.index! + m[0].length + 60).split("\n")[0];
+    const ds = parseDates(line, refTs);
+    if (ds.length) { res.result = tsToIsoKst(ds[ds.length - 1]).slice(0, 10); if (m[1]) break; }
+  }
   res.apply_start = start !== null ? tsToIsoKst(start) : null;
   res.apply_end = end !== null ? tsToIsoKst(end) : null;
 
@@ -817,7 +823,7 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
       if (EXCLUDED_CATEGORIES.has(cat)) continue;   // 교육(특강·비교과) 공고는 모으지 않아요
       const item: any = {
         id: `p${b}_${p.pid}`, board: BOARD_NAMES[b] || b, category: cat, title: p.title, url: p.url, ts: p.date || now,
-        summary: info.summary || "", apply_start: info.apply_start, apply_end: info.apply_end, how: info.how_to_apply || [],
+        summary: info.summary || "", apply_start: info.apply_start, apply_end: info.apply_end, result: info.result || null, how: info.how_to_apply || [],
         documents: info.documents || [], benefit: info.benefit, elig: info.eligibility || {}, body: html ? "" : body!.slice(0, 6000), html, ai: !!info._ai,
       };
       // 포스터만 있는 공지는 직접 조사한 조건으로 채워요
@@ -828,6 +834,8 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
         if (o.start) item.apply_start = o.start;
         if (o.end) item.apply_end = o.end;
         if (o.benefit) item.benefit = o.benefit;
+        if (o.result) item.result = o.result;
+        if (o.result_note) item.result_note = o.result_note;
         Object.assign(item, { reqs: o.reqs || [], note: o.note || "", basis: o.basis || "", src: o.src || "", verified: true });
       }
       out.push(item);
