@@ -120,7 +120,7 @@ export async function processUser(db: Db, c: Cfg, sm: Summarizer, uid: string, p
     const interests: string[] = prof?.interests || ["장학", "해외"];
     const picks: [any, string][] = [];
     for (const p of programs.filter((p) => !seenP.has(p.id))) {
-      const lv = judge(p, prof);
+      const lv = judge(p, { ...(prof || {}), _match: doc.marks?.match || {} });
       if (st.program_alert === "eligible" && (lv === "ok" || (lv === "check" && interests.includes(p.category)))) picks.push([p, lv]);
       else if (st.program_alert === "interest" && interests.includes(p.category) && lv !== "no") picks.push([p, lv]);
     }
@@ -186,7 +186,7 @@ export async function sendBrief(nt: Notifier, doc: any, data: any, programs: any
   for (const pr of programs.filter((x) => saved[x.id] && (applyEndTs(x) ?? 0) >= t0 && (applyEndTs(x) ?? 0) < t0 + 3 * 86400).slice(0, 3))
     lines.push(`🎓 관심 프로그램 신청 마감 임박: ${pr.title.slice(0, 30)}`);
   const seen = new Set<string>(ustate.brief_seen || []);
-  const freshOk = programs.filter((x) => !seen.has(x.id) && judge(x, doc.profile) === "ok" && !((applyEndTs(x) ?? 9e12) < nowTs()));
+  const freshOk = programs.filter((x) => !seen.has(x.id) && judge(x, { ...(doc.profile || {}), _match: doc.marks?.match || {} }) === "ok" && !((applyEndTs(x) ?? 9e12) < nowTs()));
   if (freshOk.length && ustate.brief_seen) lines.push(`🎓 새로 지원 가능한 프로그램 ${freshOk.length}개`);
   ustate.brief_seen = programs.map((x) => x.id).slice(-2000);
   await nt.push(`☀️ 오늘의 브리핑 · ${p.m}/${p.d}(${"일월화수목금토"[p.wd]})`,

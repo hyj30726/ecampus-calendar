@@ -1,3 +1,4 @@
+import { PROGRAM_OVERRIDES } from "./program_overrides.ts";
 import { type PushSub, sendWebPush, type Vapid } from "./webpush.ts";
 // 이캠 캘린더 공통 로직 (Supabase Edge Functions, Deno)
 //  - eCampus(코스모스/Moodle) 모바일 API: 공지, 성적(가중치), 과제, 온라인 강의 진도, 마감
@@ -814,11 +815,22 @@ export async function collectPrograms(c: Cfg, sm: Summarizer, cache: Record<stri
       if (info.applicable === false) continue;
       const cat = ["장학", "교육", "해외", "공모·행사", "봉사"].includes(info.category) ? info.category : (classify(b, p.title, body) || "기타");
       if (EXCLUDED_CATEGORIES.has(cat)) continue;   // 교육(특강·비교과) 공고는 모으지 않아요
-      out.push({
+      const item: any = {
         id: `p${b}_${p.pid}`, board: BOARD_NAMES[b] || b, category: cat, title: p.title, url: p.url, ts: p.date || now,
         summary: info.summary || "", apply_start: info.apply_start, apply_end: info.apply_end, how: info.how_to_apply || [],
         documents: info.documents || [], benefit: info.benefit, elig: info.eligibility || {}, body: html ? "" : body!.slice(0, 6000), html, ai: !!info._ai,
-      });
+      };
+      // 포스터만 있는 공지는 직접 조사한 조건으로 채워요
+      const o = PROGRAM_OVERRIDES[item.id];
+      if (o?.exclude) continue;
+      if (o) {
+        item.elig = { ...item.elig, ...(o.el || {}) };
+        if (o.start) item.apply_start = o.start;
+        if (o.end) item.apply_end = o.end;
+        if (o.benefit) item.benefit = o.benefit;
+        Object.assign(item, { reqs: o.reqs || [], note: o.note || "", basis: o.basis || "", src: o.src || "", verified: true });
+      }
+      out.push(item);
     }
   }
   for (const k of Object.keys(cache)) if (k.startsWith("B") && (cache[k].t || 0) < now - 120 * 86400) delete cache[k];
@@ -836,6 +848,9 @@ export function judge(p: any, prof: any): "ok" | "check" | "no" {
   cmp(e.income_max != null, pr.income != null, (pr.income ?? 99) <= (e.income_max ?? 0));
   cmp(e.nationality, !!pr.nat, pr.nat === e.nationality);
   cmp(e.enrollment?.length, !!pr.status, (e.enrollment || []).includes(pr.status));
+  cmp(e.next_sems?.length, pr.sems != null, (e.next_sems || []).includes((pr.sems || 0) + 1));
+  if (e.open) ok++;
+  if ((p.reqs || []).length && !(prof?._match || {})[p.id]) no++;   // 특정 대상 조건 (본인이 '해당돼요' 표시 전까지)
   if (e.language) check++;
   if (no) return "no";
   return ok && !check ? "ok" : "check";
