@@ -1304,7 +1304,7 @@ function openMe(){
     </div>
     <div class="block"><h4>위젯 · 아이폰 캘린더에 표시</h4><p class="note" style="margin-top:0">이 앱의 과제·강의 마감·내 일정을 아이폰 캘린더에 구독하면, 홈 화면 <b>캘린더 위젯</b>과 잠금화면에도 보여요.</p>
       <div id="feedBox"><p class="muted">주소 불러오는 중…</p></div></div>
-    <div class="block"><h4>앱</h4><div class="swrow"><span>시작할 때 '띠링' 소리<small>무음 모드에서는 소리가 나지 않아요</small></span><button class="sw ${ls.get("chime",1)?"on":""}" data-act="chime" aria-label="시작 소리"></button></div></div>
+    <div class="block"><h4>앱</h4><div class="swrow"><span>버전<small id="verInfo">${esc(APP_VERSION.startsWith("__")?"개발용":APP_VERSION)}</small></span><button class="linkish" data-act="hardreload">최신 버전으로 새로고침</button></div><div class="swrow"><span>시작할 때 '띠링' 소리<small>무음 모드에서는 소리가 나지 않아요</small></span><button class="sw ${ls.get("chime",1)?"on":""}" data-act="chime" aria-label="시작 소리"></button></div></div>
     <div class="block"><button class="linkbtn" data-act="logout"><span>로그아웃</span><span class="muted">→</span></button><button class="linkbtn" data-act="withdraw"><span class="danger">회원 탈퇴 (모든 데이터 삭제)</span><span class="muted">→</span></button></div>`);
   refreshPush(); renderCals(); loadFeed();
   const bt = $("#briefTime"); if(bt) bt.onchange = ()=>{ if(/^\d{2}:\d{2}$/.test(bt.value)){ s.brief_time = bt.value; saveDoc({settings:s}); toast(`매일 ${bt.value}에 브리핑을 보낼게요`) } };
@@ -1370,6 +1370,7 @@ document.addEventListener("click", async ev=>{
   if(a==="feedreset"){ if(confirm("새 주소를 만들면 지금 구독한 캘린더는 더 이상 갱신되지 않아요. 계속할까요?")){ await fn("feed",{reset:true}).catch(e=>toast(e.message)); loadFeed(); toast("새 주소를 만들었어요. 다시 구독해 주세요") } }
   if(a==="pushon"){ act.disabled = true; try{ await PUSH.enable(); toast("알림을 켰어요"); await refreshPush(); testPush() }catch(e){ toast(e.message); act.disabled = false } }
   if(a==="pushoff"){ await PUSH.disable(); toast("이 기기 알림을 껐어요"); refreshPush() }
+  if(a==="hardreload"){ hardReload(); return }
   if(a==="chime"){ const v = ls.get("chime",1) ? 0 : 1; ls.set("chime", v); act.classList.toggle("on", !!v); if(v) chime() }
   if(a==="copytopic"){ navigator.clipboard?.writeText(ME.topic).then(()=>toast("복사했어요")).catch(()=>toast(ME.topic)) }
   if(a==="logout"){ close(); logout() }
@@ -1477,6 +1478,24 @@ async function boot(){
   if(SESSION) boot(); else authScreen("login");
 })();
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && ME && SESSION) loadMe().catch(()=>{}) });
+/* ═════════ 버전 확인: 새 버전이 배포됐으면 저장된 화면을 지우고 한 번 새로고침 ═════════ */
+const APP_VERSION = "__APP_VERSION__";
+async function hardReload(){
+  try{ if("caches" in window) for(const k of await caches.keys()) await caches.delete(k) }catch(e){}
+  try{ for(const r of (await navigator.serviceWorker?.getRegistrations?.())||[]) await r.unregister() }catch(e){}
+  location.replace(location.pathname + "?v=" + Date.now());
+}
+(async()=>{
+  if(APP_VERSION.startsWith("__")) return;
+  try{
+    const v = await (await fetch("version.json?t="+Date.now(), {cache:"no-store"})).json();
+    const el = document.getElementById("verInfo"); if(el) el.textContent = APP_VERSION + (v.v===APP_VERSION?" · 최신":"");
+    if(v.v && v.v !== APP_VERSION){
+      if(sessionStorage.getItem("reloadedFor") === v.v) return;   // 무한 새로고침 방지
+      sessionStorage.setItem("reloadedFor", v.v); hardReload();
+    }
+  }catch(e){}
+})();
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
   // 새 버전이 설치되면 한 번 자동으로 새로고침

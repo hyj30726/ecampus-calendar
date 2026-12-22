@@ -112,6 +112,12 @@ jobs:
           [ -n "$ANON" ] || ANON=$(echo "$KEYS" | jq -r '[.[] | select(.api_key|startswith("sb_publishable_"))][0].api_key')
           printf '{"url":"https://%s.supabase.co","anonKey":"%s"}\n' "$REF" "$ANON" > docs/config.json
       - uses: actions/configure-pages@v5
+      - name: 앱 버전 기록
+        run: |
+          V="${GITHUB_SHA::7}"
+          sed -i "s/__APP_VERSION__/$V/" docs/index.html
+          echo "{\"v\":\"$V\",\"t\":\"$(TZ=Asia/Seoul date '+%m/%d %H:%M')\"}" > docs/version.json
+          grep -c "$V" docs/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: docs
